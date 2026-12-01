@@ -13,7 +13,6 @@ GitHub's community guidelines. This module enforces:
 from __future__ import annotations
 
 import re
-from urllib.parse import urlparse
 
 from .errors import ValidationFailed
 

@@ -42,7 +42,7 @@ class AuditLogger:
         if path:
             # Open file in append mode
             Path(path).parent.mkdir(parents=True, exist_ok=True)
-            self._file = open(path, "a", encoding="utf-8")
+            self._file = open(path, "a", encoding="utf-8")  # noqa: SIM115
 
     def _get_stream(self) -> TextIO:
         """Get output stream (file or stderr)."""

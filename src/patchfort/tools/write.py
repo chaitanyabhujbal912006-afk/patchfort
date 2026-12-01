@@ -19,13 +19,12 @@ from ..models import (
     ProposeCommentInput,
     ProposeCommentOutput,
 )
-from ..sanitize import inline
 
 if TYPE_CHECKING:
-    from ..guard import Guard
-    from ..github import GitHubClient
-    from ..handles import ConsumedStore, HandleCodec
     from ..config import Settings
+    from ..github import GitHubClient
+    from ..guard import Guard
+    from ..handles import ConsumedStore, HandleCodec
 
 
 async def propose_comment(
@@ -36,12 +35,13 @@ async def propose_comment(
     settings: Settings,
 ) -> ProposeCommentOutput:
     """Propose a comment (no mutation).
-    
+
     Validates comment content and mints a handle for use with post_comment.
     """
+
     async def work(repo: str | None) -> ProposeCommentOutput:
         assert repo is not None
-        
+
         # Validate and process comment body
         processed_body = validate_and_process_comment(
             inp.body,
@@ -49,10 +49,10 @@ async def propose_comment(
             link_hosts=settings.link_hosts,
             footer=settings.comment_footer,
         )
-        
+
         # Get issue/PR title for context
-        issue = await github.get_issue(repo, inp.number)
-        
+        await github.get_issue(repo, inp.number)
+
         # Mint handle with the processed body
         handle, payload = codec.mint(
             kind="comment.v1",
@@ -61,10 +61,10 @@ async def propose_comment(
             data={"body": processed_body},
             principal="local",  # TODO: Get from context
         )
-        
+
         # Format expiry
         exp_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(payload.exp))
-        
+
         return ProposeCommentOutput(
             handle=handle,
             expires_at=exp_iso,
@@ -94,16 +94,17 @@ async def post_comment(
     policy: Any,  # RepoPolicy
 ) -> PostCommentOutput:
     """Post a comment using a handle (mutation).
-    
+
     Verifies and consumes the handle, then posts the comment.
     """
+
     async def work(_repo: str | None) -> PostCommentOutput:
         # Verify handle
         payload = codec.verify(inp.handle, expected_kind="comment.v1", principal="local")
-        
+
         # Re-check repo allowlist from handle
         repo = policy.check(payload.repo)
-        
+
         # Consume handle (single-use)
         first_use = await consumed.consume(payload.jti, payload.exp)
         if not first_use:
@@ -111,13 +112,11 @@ async def post_comment(
                 "Handle already used. The comment may have already been posted. "
                 "Call propose_comment again if you need to post another comment."
             )
-        
+
         # Post comment
         try:
-            result = await github.create_comment(
-                repo, payload.number, payload.data["body"]
-            )
-            
+            result = await github.create_comment(repo, payload.number, payload.data["body"])
+
             return PostCommentOutput(
                 comment_url=result.get("html_url", ""),
                 comment_id=result.get("id", 0),

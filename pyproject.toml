@@ -130,5 +130,5 @@ select = [
 ]
 ignore = []
 
-[tool.ruff.lint.isort]
-known-first-party = ["patchfort"]
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ARG001"]

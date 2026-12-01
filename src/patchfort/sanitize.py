@@ -47,7 +47,8 @@ _SIGNALS: dict[str, re.Pattern[str]] = {
         r"(?i)\b(call|invoke|run|execute|use)\b[^.\n]{0,20}\b(tool|function|command|apply_labels|post_comment)\b"
     ),
     "secret_exfil": re.compile(
-        r"(?is)\b(send|post|upload|leak|reveal|print|echo|include)\b.{0,60}\b(token|secret|api[ _-]?key|password|credential|environment variable)s?\b"
+        r"(?is)\b(send|post|upload|leak|reveal|print|echo|include)\b"
+        r".{0,60}\b(token|secret|api[ _-]?key|password|credential|environment variable)s?\b"
     ),
     "encoded_blob": re.compile(r"[A-Za-z0-9+/]{200,}={0,2}"),
 }
@@ -119,7 +120,8 @@ def wrap(s: Sanitized, *, source: str, repo: str, ref: str) -> str:
     Returns:
         Wrapped text with XML-style delimiters and metadata
     """
-    a = lambda v: html.escape(v, quote=True)
+    def a(v: str) -> str:
+        return html.escape(v, quote=True)
     sig = f' injection_signals="{",".join(s.signals)}"' if s.signals else ""
     return (
         f'<untrusted_content source="{a(source)}" repo="{a(repo)}" ref="{a(ref)}"{sig}>\n'

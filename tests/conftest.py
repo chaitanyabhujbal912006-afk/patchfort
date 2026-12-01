@@ -6,16 +6,17 @@ import pytest
 @pytest.fixture
 def mock_clock():
     """Mockable clock for time-dependent tests."""
+
     class Clock:
         def __init__(self):
             self.time = 1000000.0
-        
+
         def __call__(self):
             return self.time
-        
+
         def advance(self, seconds):
             self.time += seconds
-    
+
     return Clock()
 
 
@@ -48,10 +49,7 @@ def sample_issue_response():
         "title": "Test issue",
         "state": "open",
         "user": {"login": "testuser"},
-        "labels": [
-            {"name": "bug", "color": "d73a4a"},
-            {"name": "help wanted", "color": "008672"}
-        ],
+        "labels": [{"name": "bug", "color": "d73a4a"}, {"name": "help wanted", "color": "008672"}],
         "created_at": "2024-01-01T00:00:00Z",
         "updated_at": "2024-01-02T00:00:00Z",
         "comments": 5,

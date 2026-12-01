@@ -1,6 +1,5 @@
 """Tests for error hierarchy."""
 
-import pytest
 
 from patchfort.errors import (
     GhTriageError,
@@ -108,7 +107,7 @@ def test_error_inheritance():
         HandleReplayed("test"),
         InternalError("test"),
     ]
-    
+
     for err in errors:
         assert isinstance(err, GhTriageError)
         assert isinstance(err, Exception)

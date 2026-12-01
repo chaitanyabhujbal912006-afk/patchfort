@@ -83,9 +83,7 @@ class HandleCodec:
 
     def _sign(self, body: str) -> str:
         """Compute HMAC signature for handle body."""
-        return _b64e(
-            hmac.new(self._key, f"{_PREFIX}.{body}".encode(), hashlib.sha256).digest()
-        )
+        return _b64e(hmac.new(self._key, f"{_PREFIX}.{body}".encode(), hashlib.sha256).digest())
 
     def mint(
         self, *, kind: str, repo: str, number: int, data: dict[str, Any], principal: str
@@ -206,8 +204,7 @@ class SqliteConsumedStore:
         with contextlib.closing(self._connect()) as c, c:
             c.execute("PRAGMA journal_mode=WAL")
             c.execute(
-                "CREATE TABLE IF NOT EXISTS consumed "
-                "(jti TEXT PRIMARY KEY, exp INTEGER NOT NULL)"
+                "CREATE TABLE IF NOT EXISTS consumed (jti TEXT PRIMARY KEY, exp INTEGER NOT NULL)"
             )
             c.execute("CREATE INDEX IF NOT EXISTS idx_exp ON consumed(exp)")
 

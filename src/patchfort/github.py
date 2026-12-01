@@ -14,13 +14,14 @@ Security features:
 
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Any
 from urllib.parse import quote
 
 import httpx
 
-from .errors import NotFound, RateLimited, Unauthorized, UpstreamError, ValidationFailed
+from .errors import NotFound, RateLimited, UpstreamError, ValidationFailed
 
 # GitHub API version (verified 2026-12-01)
 _API_VERSION = "2022-11-28"
@@ -137,14 +138,10 @@ class GitHubClient:
             remaining = response.headers.get("x-ratelimit-remaining")
             retry_after = response.headers.get("retry-after")
             if remaining == "0" or retry_after:
-                raise RateLimited(
-                    "GitHub rate limit exceeded. Wait before retrying."
-                )
+                raise RateLimited("GitHub rate limit exceeded. Wait before retrying.")
             # Other 403 (permissions)
             if status == 403:
-                raise UpstreamError(
-                    "GitHub denied the request: the token lacks permission."
-                )
+                raise UpstreamError("GitHub denied the request: the token lacks permission.")
 
         # Other errors
         raise UpstreamError(f"GitHub returned {status}.")
@@ -163,13 +160,15 @@ class GitHubClient:
             GhTriageError: On error
         """
         url = f"{self._api_url}{path}"
-        
+
         # Retry logic for GET (idempotent)
         for attempt in range(3):
             try:
                 response = await self._client.get(url, params=params)
                 self._handle_status(response)
-                return response.json()
+                result = response.json()
+                assert isinstance(result, dict)
+                return result
             except (httpx.TransportError, httpx.TimeoutException) as exc:
                 if attempt == 2:  # Last attempt
                     raise UpstreamError("Failed to connect to GitHub API.") from exc
@@ -198,7 +197,9 @@ class GitHubClient:
         url = f"{self._api_url}{path}"
         response = await self._client.post(url, json=json)
         self._handle_status(response)
-        return response.json()
+        result = response.json()
+        assert isinstance(result, dict)
+        return result
 
     async def _delete(self, path: str) -> None:
         """Execute DELETE request (no retries).
@@ -235,6 +236,7 @@ class GitHubClient:
             broad = {"repo", "admin:org", "admin:repo_hook", "delete_repo", "workflow"}
             if scopes & broad:
                 import sys
+
                 print(
                     f"WARNING: GitHub token has broad scopes: {scopes & broad}. "
                     "Fine-grained tokens are recommended. "
@@ -252,14 +254,10 @@ class GitHubClient:
         self, repo: str, number: int, per_page: int = 30
     ) -> list[dict[str, Any]]:
         """List comments on an issue/PR."""
-        result = await self._get(
-            f"/repos/{repo}/issues/{number}/comments", per_page=per_page
-        )
+        result = await self._get(f"/repos/{repo}/issues/{number}/comments", per_page=per_page)
         return result if isinstance(result, list) else []
 
-    async def search_issues(
-        self, query: str, page: int = 1, per_page: int = 30
-    ) -> dict[str, Any]:
+    async def search_issues(self, query: str, page: int = 1, per_page: int = 30) -> dict[str, Any]:
         """Search issues and PRs."""
         return await self._get("/search/issues", q=query, page=page, per_page=per_page)
 
@@ -278,9 +276,7 @@ class GitHubClient:
         )
         return result if isinstance(result, list) else []
 
-    async def stream_pr_diff(
-        self, repo: str, number: int, max_bytes: int
-    ) -> tuple[str, bool]:
+    async def stream_pr_diff(self, repo: str, number: int, max_bytes: int) -> tuple[str, bool]:
         """Stream PR diff with size limit.
 
         Args:
@@ -293,7 +289,7 @@ class GitHubClient:
         """
         url = f"{self._api_url}/repos/{repo}/pulls/{number}"
         headers = {**self._client.headers, "Accept": "application/vnd.github.diff"}
-        
+
         content = bytearray()
         truncated = False
 
@@ -319,13 +315,9 @@ class GitHubClient:
         result = await self._get(f"/repos/{repo}/issues/{number}/labels")
         return result if isinstance(result, list) else []
 
-    async def add_labels(
-        self, repo: str, number: int, labels: list[str]
-    ) -> list[dict[str, Any]]:
+    async def add_labels(self, repo: str, number: int, labels: list[str]) -> list[dict[str, Any]]:
         """Add labels to an issue/PR."""
-        result = await self._post(
-            f"/repos/{repo}/issues/{number}/labels", json={"labels": labels}
-        )
+        result = await self._post(f"/repos/{repo}/issues/{number}/labels", json={"labels": labels})
         return result if isinstance(result, list) else []
 
     async def remove_label(self, repo: str, number: int, label: str) -> None:
@@ -336,14 +328,7 @@ class GitHubClient:
 
     # ---- Comments ----
 
-    async def create_comment(
-        self, repo: str, number: int, body: str
-    ) -> dict[str, Any]:
+    async def create_comment(self, repo: str, number: int, body: str) -> dict[str, Any]:
         """Create a comment on an issue/PR."""
-        return await self._post(
-            f"/repos/{repo}/issues/{number}/comments", json={"body": body}
-        )
+        return await self._post(f"/repos/{repo}/issues/{number}/comments", json={"body": body})
 
-
-# Import asyncio for sleep in _get retry logic
-import asyncio

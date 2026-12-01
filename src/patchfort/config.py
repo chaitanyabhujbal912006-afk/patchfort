@@ -110,20 +110,14 @@ class Settings(BaseSettings):
         try:
             tiers = self.tier_set
         except ValueError as exc:
-            raise ValueError(
-                "GHTRIAGE_TIERS must be a comma list of: read, triage, write"
-            ) from exc
+            raise ValueError("GHTRIAGE_TIERS must be a comma list of: read, triage, write") from exc
 
         # Validate repo patterns
         patterns = self.repo_patterns
         if not patterns:
-            raise ValueError(
-                "GHTRIAGE_ALLOWED_REPOS must list at least one owner/repo or owner/*"
-            )
+            raise ValueError("GHTRIAGE_ALLOWED_REPOS must list at least one owner/repo or owner/*")
         for p in patterns:
-            if not _PATTERN_RE.fullmatch(p) or any(
-                seg in {".", ".."} for seg in p.split("/")
-            ):
+            if not _PATTERN_RE.fullmatch(p) or any(seg in {".", ".."} for seg in p.split("/")):
                 raise ValueError(f"Invalid repo pattern in GHTRIAGE_ALLOWED_REPOS: {p!r}")
 
         # Validate handle secret for write tiers
@@ -137,8 +131,7 @@ class Settings(BaseSettings):
         # Validate GitHub API URL
         url = self.github_api_url
         if not (
-            url.startswith("https://")
-            or url.startswith(("http://127.0.0.1", "http://localhost"))
+            url.startswith("https://") or url.startswith(("http://127.0.0.1", "http://localhost"))
         ):
             raise ValueError("GHTRIAGE_GITHUB_API_URL must use https://")
 
