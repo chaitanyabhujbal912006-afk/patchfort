@@ -196,7 +196,9 @@ def _register_read_tools(mcp: MCPServer, deps: Deps) -> None:
         return result.model_dump()
 
     @mcp.tool()
-    async def list_pr_files_tool(repo: str, number: int, page: int = 1, per_page: int = 50) -> dict[str, Any]:
+    async def list_pr_files_tool(
+        repo: str, number: int, page: int = 1, per_page: int = 50
+    ) -> dict[str, Any]:
         """List files changed in a pull request."""
         from .models import ListPrFilesInput
 
@@ -225,7 +227,9 @@ def _register_triage_tools(mcp: MCPServer, deps: Deps) -> None:
     """Register triage-tier tools."""
     from .tools.triage import apply_labels, propose_labels
 
-    assert deps.codec is not None and deps.consumed_store is not None
+    codec = deps.codec
+    consumed_store = deps.consumed_store
+    assert codec is not None and consumed_store is not None
 
     @mcp.tool()
     async def propose_labels_tool(
@@ -238,7 +242,7 @@ def _register_triage_tools(mcp: MCPServer, deps: Deps) -> None:
             ProposeLabelsInput(repo=repo, number=number, add=add or [], remove=remove or []),
             deps.guard,
             deps.github,
-            deps.codec,
+            codec,
         )
         return result.model_dump()
 
@@ -251,8 +255,8 @@ def _register_triage_tools(mcp: MCPServer, deps: Deps) -> None:
             ApplyLabelsInput(handle=handle),
             deps.guard,
             deps.github,
-            deps.codec,
-            deps.consumed_store,
+            codec,
+            consumed_store,
             deps.policy,
         )
         return result.model_dump()
@@ -262,7 +266,9 @@ def _register_write_tools(mcp: MCPServer, deps: Deps) -> None:
     """Register write-tier tools."""
     from .tools.write import post_comment, propose_comment
 
-    assert deps.codec is not None and deps.consumed_store is not None
+    codec = deps.codec
+    consumed_store = deps.consumed_store
+    assert codec is not None and consumed_store is not None
 
     @mcp.tool()
     async def propose_comment_tool(repo: str, number: int, body: str) -> dict[str, Any]:
@@ -273,7 +279,7 @@ def _register_write_tools(mcp: MCPServer, deps: Deps) -> None:
             ProposeCommentInput(repo=repo, number=number, body=body),
             deps.guard,
             deps.github,
-            deps.codec,
+            codec,
             deps.settings,
         )
         return result.model_dump()
@@ -287,8 +293,8 @@ def _register_write_tools(mcp: MCPServer, deps: Deps) -> None:
             PostCommentInput(handle=handle),
             deps.guard,
             deps.github,
-            deps.codec,
-            deps.consumed_store,
+            codec,
+            consumed_store,
             deps.policy,
         )
         return result.model_dump()
