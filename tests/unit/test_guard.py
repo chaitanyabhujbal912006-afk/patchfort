@@ -5,7 +5,7 @@ import pytest
 from patchfort.allowlist import RepoPolicy
 from patchfort.audit import AuditLogger
 from patchfort.config import Settings, Tier
-from patchfort.errors import InternalError, RepoNotAllowed, TierDisabled
+from patchfort.errors import InternalError, RateLimited, RepoNotAllowed, TierDisabled
 from patchfort.guard import Guard
 from patchfort.ratelimit import RateLimiter
 

@@ -54,6 +54,9 @@ class TestTokenBucket:
         # Advance 10 seconds (would add 10 tokens)
         mock_clock.advance(10)
         
+        # Trigger refill by calling consume
+        bucket.consume(0)
+        
         # Should be capped at 10
         assert bucket._tokens == 10.0
 
