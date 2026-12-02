@@ -33,7 +33,7 @@ _CODE_FENCE = re.compile(r"```[\s\S]*?```", re.MULTILINE)
 _INLINE_CODE = re.compile(r"`[^`\n]+`")
 
 # Mention patterns
-_USER_MENTION = re.compile(r"@([A-Za-z0-9][-A-Za-z0-9]{0,38})")
+_USER_MENTION = re.compile(r"@([A-Za-z0-9][-A-Za-z0-9]{0,38})(?![-A-Za-z0-9_/])")
 _TEAM_MENTION = re.compile(r"@([A-Za-z0-9][-A-Za-z0-9]{0,38})/([A-Za-z0-9_.-]+)")
 
 
