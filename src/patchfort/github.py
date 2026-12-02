@@ -99,7 +99,7 @@ class GitHubClient:
                 "X-GitHub-Api-Version": _API_VERSION,
                 "User-Agent": f"patchfort/{version}",
             },
-            timeout=httpx.Timeout(connect=5.0, read=15.0),
+            timeout=httpx.Timeout(15.0, connect=5.0),
             follow_redirects=False,
         )
 
@@ -146,7 +146,7 @@ class GitHubClient:
         # Other errors
         raise UpstreamError(f"GitHub returned {status}.")
 
-    async def _get(self, path: str, **params: Any) -> dict[str, Any]:
+    async def _get(self, path: str, **params: Any) -> Any:
         """Execute GET request with retries.
 
         Args:
@@ -154,7 +154,7 @@ class GitHubClient:
             **params: Query parameters
 
         Returns:
-            JSON response
+            JSON response (dict or list)
 
         Raises:
             GhTriageError: On error
@@ -165,9 +165,14 @@ class GitHubClient:
         for attempt in range(3):
             try:
                 response = await self._client.get(url, params=params)
+                # Retry server errors on idempotent GET
+                if response.status_code in (502, 503, 504) and attempt < 2:
+                    await asyncio.sleep(0.5 * (2**attempt))
+                    continue
                 self._handle_status(response)
                 result = response.json()
-                assert isinstance(result, dict)
+                if not isinstance(result, (dict, list)):
+                    raise UpstreamError("Unexpected response from GitHub API.")
                 return result
             except (httpx.TransportError, httpx.TimeoutException) as exc:
                 if attempt == 2:  # Last attempt
@@ -181,7 +186,7 @@ class GitHubClient:
 
         raise UpstreamError("Failed to connect to GitHub API.")
 
-    async def _post(self, path: str, json: dict[str, Any]) -> dict[str, Any]:
+    async def _post(self, path: str, json: dict[str, Any]) -> Any:
         """Execute POST request (no retries).
 
         Args:
@@ -189,7 +194,7 @@ class GitHubClient:
             json: JSON body
 
         Returns:
-            JSON response
+            JSON response (dict or list)
 
         Raises:
             GhTriageError: On error
@@ -198,7 +203,8 @@ class GitHubClient:
         response = await self._client.post(url, json=json)
         self._handle_status(response)
         result = response.json()
-        assert isinstance(result, dict)
+        if not isinstance(result, (dict, list)):
+            raise UpstreamError("Unexpected response from GitHub API.")
         return result
 
     async def _delete(self, path: str) -> None:
@@ -246,9 +252,16 @@ class GitHubClient:
 
     # ---- Issues ----
 
+    @staticmethod
+    def _expect_dict(result: Any) -> dict[str, Any]:
+        """Ensure an API response payload is a JSON object."""
+        if not isinstance(result, dict):
+            raise UpstreamError("Unexpected response from GitHub API.")
+        return result
+
     async def get_issue(self, repo: str, number: int) -> dict[str, Any]:
         """Get issue or PR by number."""
-        return await self._get(f"/repos/{repo}/issues/{number}")
+        return self._expect_dict(await self._get(f"/repos/{repo}/issues/{number}"))
 
     async def list_issue_comments(
         self, repo: str, number: int, per_page: int = 30
@@ -259,13 +272,15 @@ class GitHubClient:
 
     async def search_issues(self, query: str, page: int = 1, per_page: int = 30) -> dict[str, Any]:
         """Search issues and PRs."""
-        return await self._get("/search/issues", q=query, page=page, per_page=per_page)
+        return self._expect_dict(
+            await self._get("/search/issues", q=query, page=page, per_page=per_page)
+        )
 
     # ---- Pull Requests ----
 
     async def get_pull(self, repo: str, number: int) -> dict[str, Any]:
         """Get pull request details."""
-        return await self._get(f"/repos/{repo}/pulls/{number}")
+        return self._expect_dict(await self._get(f"/repos/{repo}/pulls/{number}"))
 
     async def list_pr_files(
         self, repo: str, number: int, page: int = 1, per_page: int = 30
@@ -330,5 +345,6 @@ class GitHubClient:
 
     async def create_comment(self, repo: str, number: int, body: str) -> dict[str, Any]:
         """Create a comment on an issue/PR."""
-        return await self._post(f"/repos/{repo}/issues/{number}/comments", json={"body": body})
-
+        return self._expect_dict(
+            await self._post(f"/repos/{repo}/issues/{number}/comments", json={"body": body})
+        )
