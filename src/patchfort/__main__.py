@@ -1,7 +1,7 @@
 """Main entry point for patchfort MCP server."""
 
+import argparse
 import asyncio
-import hashlib
 import hmac
 import sys
 
@@ -30,13 +30,42 @@ class BearerAuthMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
+
+
 async def async_main() -> None:
-    """Async main entry point."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--version", action="store_true")
+    parser.add_argument("--check-config", action="store_true")
+    args = parser.parse_args()
+
+    if args.version:
+        from . import __version__
+        try:
+            from mcp import __version__ as mcp_version
+        except Exception:
+            mcp_version = "unknown"
+        print(f"patchfort {__version__} (mcp SDK {mcp_version}, spec 2026-07-28)")
+        return
+
     try:
         settings = Settings()  # type: ignore[call-arg]
     except Exception as exc:
         print(f"Configuration error: {exc}", file=sys.stderr)
         sys.exit(1)
+
+    if args.check_config:
+        try:
+            # build deps to validate token
+            mcp, deps = build_server(settings)
+            await deps.github.startup_check(settings.allow_broad_token)
+            await deps.github.close()
+            print("Configuration OK")
+            print(f"  tiers: {settings.tiers}")
+            print(f"  allowed_repos: {settings.allowed_repos}")
+            return
+        except Exception as exc:
+            print(f"Configuration check failed: {exc}", file=sys.stderr)
+            sys.exit(1)
 
     mcp, deps = build_server(settings)
 
