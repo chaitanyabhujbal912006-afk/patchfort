@@ -1,25 +1,45 @@
 """Main entry point for patchfort MCP server."""
 
 import asyncio
+import hashlib
+import hmac
 import sys
+
+import uvicorn
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
 
 from .config import Settings
 from .server import build_server
 
 
+class BearerAuthMiddleware(BaseHTTPMiddleware):
+    def __init__(self, app, tokens):
+        super().__init__(app)
+        self._tokens = tuple(tokens)
+
+    async def dispatch(self, request, call_next):
+        if request.url.path == "/healthz":
+            return await call_next(request)
+        auth = request.headers.get("authorization", "")
+        if not auth.lower().startswith("bearer "):
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        token = auth[7:].strip()
+        if not any(hmac.compare_digest(token, t) for t in self._tokens):
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        return await call_next(request)
+
+
 async def async_main() -> None:
     """Async main entry point."""
-    # Load settings
     try:
         settings = Settings()  # type: ignore[call-arg]
     except Exception as exc:
         print(f"Configuration error: {exc}", file=sys.stderr)
         sys.exit(1)
 
-    # Build server
     mcp, deps = build_server(settings)
 
-    # Startup check
     try:
         await deps.github.startup_check(settings.allow_broad_token)
     except Exception as exc:
@@ -27,19 +47,24 @@ async def async_main() -> None:
         await deps.github.close()
         sys.exit(1)
 
-    # Run server
     try:
         if settings.transport == "stdio":
-            # Stdio transport
             mcp.run(transport="stdio")
         else:
-            # HTTP transport
-            print(
-                f"Starting patchfort HTTP server on {settings.http_host}:{settings.http_port}",
-                file=sys.stderr,
+            from mcp.server.transport_security import TransportSecuritySettings
+
+            ts = TransportSecuritySettings(
+                enable_dns_rebinding_protection=True,
+                allowed_hosts=[settings.http_host, f"{settings.http_host}:{settings.http_port}"],
+                allowed_origins=list(settings.origins),
             )
-            # TODO: Implement HTTP transport with bearer auth
-            raise NotImplementedError("HTTP transport not yet implemented")
+            from starlette.responses import PlainTextResponse
+            app = mcp.streamable_http_app(stateless_http=True, transport_security=ts)
+            app.add_route("/healthz", lambda r: PlainTextResponse("ok"), methods=["GET"])
+            app.add_middleware(BearerAuthMiddleware, tokens=settings.bearer_tokens)
+            config = uvicorn.Config(app, host=settings.http_host, port=settings.http_port, log_level="info")
+            server = uvicorn.Server(config)
+            await server.serve()
     finally:
         await deps.github.close()
 
