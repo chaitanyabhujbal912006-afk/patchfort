@@ -111,31 +111,31 @@ def build_server(settings: Settings) -> tuple[MCPServer, Deps]:
 def _register_read_tools(mcp: MCPServer, deps: Deps) -> None:
     """Register read-tier tools."""
     from .tools.read import (
-        get_issue,
-        get_policy,
-        get_pr_diff,
-        get_pull_request,
-        list_labels,
-        list_pr_files,
-        search_issues,
+        get_issue as _get_issue,
+        get_policy as _get_policy,
+        get_pr_diff as _get_pr_diff,
+        get_pull_request as _get_pull_request,
+        list_labels as _list_labels,
+        list_pr_files as _list_pr_files,
+        search_issues as _search_issues,
     )
 
     @mcp.tool()
-    async def get_policy_tool() -> dict[str, Any]:
+    async def get_policy() -> dict[str, Any]:
         """Get server policy, capabilities, and configuration."""
-        result = await get_policy(deps.settings, deps.guard)
+        result = await _get_policy(deps.settings, deps.guard)
         return result.model_dump()
 
     @mcp.tool()
-    async def list_labels_tool(repo: str, page: int = 1) -> dict[str, Any]:
+    async def list_labels(repo: str, page: int = 1) -> dict[str, Any]:
         """List labels available in a repository."""
         from .models import ListLabelsInput
 
-        result = await list_labels(ListLabelsInput(repo=repo, page=page), deps.guard, deps.github)
+        result = await _list_labels(ListLabelsInput(repo=repo, page=page), deps.guard, deps.github)
         return result.model_dump()
 
     @mcp.tool()
-    async def search_issues_tool(
+    async def search_issues(
         repo: str,
         kind: str = "issue",
         query: str = "",
@@ -148,7 +148,7 @@ def _register_read_tools(mcp: MCPServer, deps: Deps) -> None:
         """Search issues or pull requests in a repository."""
         from .models import SearchIssuesInput
 
-        result = await search_issues(
+        result = await _search_issues(
             SearchIssuesInput(
                 repo=repo,
                 kind=kind,  # type: ignore[arg-type]
@@ -166,13 +166,13 @@ def _register_read_tools(mcp: MCPServer, deps: Deps) -> None:
         return result.model_dump()
 
     @mcp.tool()
-    async def get_issue_tool(
+    async def get_issue(
         repo: str, number: int, include_comments: bool = False, comments_limit: int = 10
     ) -> dict[str, Any]:
         """Get detailed information about an issue or pull request."""
         from .models import GetIssueInput
 
-        result = await get_issue(
+        result = await _get_issue(
             GetIssueInput(
                 repo=repo,
                 number=number,
@@ -186,23 +186,23 @@ def _register_read_tools(mcp: MCPServer, deps: Deps) -> None:
         return result.model_dump()
 
     @mcp.tool()
-    async def get_pull_request_tool(repo: str, number: int) -> dict[str, Any]:
+    async def get_pull_request(repo: str, number: int) -> dict[str, Any]:
         """Get detailed pull request information."""
         from .models import GetPullRequestInput
 
-        result = await get_pull_request(
+        result = await _get_pull_request(
             GetPullRequestInput(repo=repo, number=number), deps.guard, deps.github, deps.settings
         )
         return result.model_dump()
 
     @mcp.tool()
-    async def list_pr_files_tool(
+    async def list_pr_files(
         repo: str, number: int, page: int = 1, per_page: int = 50
     ) -> dict[str, Any]:
         """List files changed in a pull request."""
         from .models import ListPrFilesInput
 
-        result = await list_pr_files(
+        result = await _list_pr_files(
             ListPrFilesInput(repo=repo, number=number, page=page, per_page=per_page),
             deps.guard,
             deps.github,
@@ -210,11 +210,11 @@ def _register_read_tools(mcp: MCPServer, deps: Deps) -> None:
         return result.model_dump()
 
     @mcp.tool()
-    async def get_pr_diff_tool(repo: str, number: int, path: str | None = None) -> dict[str, Any]:
+    async def get_pr_diff(repo: str, number: int, path: str | None = None) -> dict[str, Any]:
         """Get the diff for a pull request."""
         from .models import GetPrDiffInput
 
-        result = await get_pr_diff(
+        result = await _get_pr_diff(
             GetPrDiffInput(repo=repo, number=number, path=path),
             deps.guard,
             deps.github,
@@ -225,20 +225,20 @@ def _register_read_tools(mcp: MCPServer, deps: Deps) -> None:
 
 def _register_triage_tools(mcp: MCPServer, deps: Deps) -> None:
     """Register triage-tier tools."""
-    from .tools.triage import apply_labels, propose_labels
+    from .tools.triage import apply_labels as _apply_labels, propose_labels as _propose_labels
 
     codec = deps.codec
     consumed_store = deps.consumed_store
     assert codec is not None and consumed_store is not None
 
     @mcp.tool()
-    async def propose_labels_tool(
+    async def propose_labels(
         repo: str, number: int, add: list[str] | None = None, remove: list[str] | None = None
     ) -> dict[str, Any]:
         """Propose label changes for an issue or pull request (no mutation)."""
         from .models import ProposeLabelsInput
 
-        result = await propose_labels(
+        result = await _propose_labels(
             ProposeLabelsInput(repo=repo, number=number, add=add or [], remove=remove or []),
             deps.guard,
             deps.github,
@@ -247,11 +247,11 @@ def _register_triage_tools(mcp: MCPServer, deps: Deps) -> None:
         return result.model_dump()
 
     @mcp.tool()
-    async def apply_labels_tool(handle: str) -> dict[str, Any]:
+    async def apply_labels(handle: str) -> dict[str, Any]:
         """Apply label changes using a handle from propose_labels (mutation)."""
         from .models import ApplyLabelsInput
 
-        result = await apply_labels(
+        result = await _apply_labels(
             ApplyLabelsInput(handle=handle),
             deps.guard,
             deps.github,
@@ -264,18 +264,18 @@ def _register_triage_tools(mcp: MCPServer, deps: Deps) -> None:
 
 def _register_write_tools(mcp: MCPServer, deps: Deps) -> None:
     """Register write-tier tools."""
-    from .tools.write import post_comment, propose_comment
+    from .tools.write import post_comment as _post_comment, propose_comment as _propose_comment
 
     codec = deps.codec
     consumed_store = deps.consumed_store
     assert codec is not None and consumed_store is not None
 
     @mcp.tool()
-    async def propose_comment_tool(repo: str, number: int, body: str) -> dict[str, Any]:
+    async def propose_comment(repo: str, number: int, body: str) -> dict[str, Any]:
         """Propose a comment for an issue or pull request (no mutation)."""
         from .models import ProposeCommentInput
 
-        result = await propose_comment(
+        result = await _propose_comment(
             ProposeCommentInput(repo=repo, number=number, body=body),
             deps.guard,
             deps.github,
@@ -285,11 +285,11 @@ def _register_write_tools(mcp: MCPServer, deps: Deps) -> None:
         return result.model_dump()
 
     @mcp.tool()
-    async def post_comment_tool(handle: str) -> dict[str, Any]:
+    async def post_comment(handle: str) -> dict[str, Any]:
         """Post a comment using a handle from propose_comment (mutation)."""
         from .models import PostCommentInput
 
-        result = await post_comment(
+        result = await _post_comment(
             PostCommentInput(handle=handle),
             deps.guard,
             deps.github,
