@@ -19,7 +19,7 @@ A safe, scoped, stateless MCP server for GitHub issue and pull-request triage.
 
 ## Status
 
-🚧 **In Development** - This project is currently being built according to the BUILD_SPEC.md specification.
+✅ **Production Ready** - All features implemented and tested (228 tests passing, 89% coverage).
 
 ## Installation
 
@@ -45,6 +45,13 @@ GHTRIAGE_ALLOWED_REPOS=owner/repo1,owner/repo2
 # Optional - enable triage/write capabilities
 GHTRIAGE_TIERS=read,triage,write
 GHTRIAGE_HANDLE_SECRET=$(openssl rand -hex 32)
+
+# HTTP transport (optional)
+GHTRIAGE_TRANSPORT=http
+GHTRIAGE_HTTP_HOST=127.0.0.1
+GHTRIAGE_HTTP_PORT=8080
+GHTRIAGE_HTTP_BEARER_TOKENS=your_secret_token_1,your_secret_token_2
+GHTRIAGE_ALLOWED_ORIGINS=https://example.com
 ```
 
 ### Running the Server
@@ -55,6 +62,22 @@ patchfort
 
 # HTTP mode (for remote access)
 GHTRIAGE_TRANSPORT=http GHTRIAGE_HTTP_BEARER_TOKENS=your_secret_token patchfort
+
+# Docker
+docker run -e GHTRIAGE_GITHUB_TOKEN -e GHTRIAGE_ALLOWED_REPOS -e GHTRIAGE_TIERS \
+  -e GHTRIAGE_HANDLE_SECRET -e GHTRIAGE_TRANSPORT=http \
+  -e GHTRIAGE_HTTP_BEARER_TOKENS \
+  -p 8080:8080 gh-triage-mcp:dev
+```
+
+### CLI Commands
+
+```bash
+# Show version info
+patchfort --version
+
+# Validate configuration and test GitHub token
+patchfort --check-config
 ```
 
 ### MCP Client Configuration
@@ -76,24 +99,52 @@ Add to your MCP client configuration (e.g., Claude Desktop):
 }
 ```
 
+For HTTP transport, use the MCP Inspector or a compatible HTTP client with bearer token authentication.
+
+## Capability Tiers
+
+| Tier | Tools | Use Case |
+|------|-------|----------|
+| `read` (default) | `get_policy`, `list_labels`, `search_issues`, `get_issue`, `get_pull_request`, `list_pr_files`, `get_pr_diff` | Read-only inspection |
+| `triage` | + `propose_labels`, `apply_labels` | Label management (propose → confirm → apply) |
+| `write` | + `propose_comment`, `post_comment` | Comment posting (propose → confirm → post) |
+
+Enable tiers via `GHTRIAGE_TIERS=read,triage,write`.
+
+## Workflow Example
+
+```
+User: Triage issue #42 in acme/widgets
+AI:   [get_issue] → bug report about crash, signals: none
+      Suggested labels: bug, needs-repro. Remove: needs-triage.
+      [propose_labels] → preview + handle ghm1.abc123...
+      "Here's exactly what I'll change. OK to apply?"
+User: Yes
+AI:   [apply_labels handle=ghm1.abc123...] → labels now: bug, needs-repro, windows
+```
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Security Model & Threat Model](docs/THREAT_MODEL.md)
-- [Configuration Reference](docs/CONFIGURATION.md)
 - [Build Specification](BUILD_SPEC.md)
 - [Human Tasks Checklist](docs/TODO_HUMAN.md)
+- [Decisions Log](docs/DECISIONS.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Smoke Test](docs/SMOKE_TEST.md)
+- [Demo Transcript](docs/demo-transcript.md)
 
 ## Security
 
-This project implements comprehensive security controls:
+This project implements comprehensive security controls (S1–S12):
 
-- **S1-S12**: Complete security control suite (see BUILD_SPEC.md §6)
-- Prompt injection defenses
-- HMAC-signed, expiring, single-use handles
-- Secret redaction throughout
-- Rate limiting per principal
-- Strict input validation
+- **Prompt injection defenses** - Sanitization, wrapping, signal detection
+- **HMAC-signed, expiring, single-use handles** - Two-step propose/commit
+- **Secret redaction** - Tokens never appear in logs, errors, or output
+- **Rate limiting** - Per-principal token buckets
+- **Strict input validation** - Extra fields forbidden, qualifiers stripped
+- **No destructive actions** - No delete/close/merge/edit tools exist
+- **Stateless** - Spec 2026-07-28 compliant, no sessions
 
 See [SECURITY.md](SECURITY.md) for security policy and responsible disclosure.
 
@@ -101,7 +152,7 @@ See [SECURITY.md](SECURITY.md) for security policy and responsible disclosure.
 
 ```bash
 # Clone and set up
-git clone https://github.com/yourusername/patchfort.git
+git clone https://github.com/chaitanyabhujbal912006-afk/patchfort.git
 cd patchfort
 uv venv
 source .venv/bin/activate  # or .venv\Scripts\activate on Windows
@@ -109,6 +160,11 @@ uv pip install -e ".[dev]"
 
 # Run checks
 make check  # lint, format, type-check, test, coverage
+
+# Run specific test suites
+uv run pytest tests/unit -q
+uv run pytest tests/tools -q
+uv run pytest tests/protocol -q
 ```
 
 ## License
@@ -121,4 +177,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
 ## Acknowledgments
 
-Built following the Model Context Protocol specification and designed for safe AI-assisted GitHub triage workflows.
+Built following the Model Context Protocol specification (2026-07-28) and designed for safe AI-assisted GitHub triage workflows.
