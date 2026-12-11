@@ -19,7 +19,7 @@ A safe, scoped, stateless MCP server for GitHub issue and pull-request triage.
 
 ## Status
 
-✅ **Production Ready** - All features implemented and tested (228 tests passing, 89% coverage).
+✅ **Production Ready** - All features implemented and tested (246 tests passing, 93% coverage). Targets **MCP spec `2026-07-28`** using the official **`mcp` Python SDK v2 (`mcp>=2.3,<3`)**.
 
 ## Installation
 
@@ -67,7 +67,7 @@ GHTRIAGE_TRANSPORT=http GHTRIAGE_HTTP_BEARER_TOKENS=your_secret_token patchfort
 docker run -e GHTRIAGE_GITHUB_TOKEN -e GHTRIAGE_ALLOWED_REPOS -e GHTRIAGE_TIERS \
   -e GHTRIAGE_HANDLE_SECRET -e GHTRIAGE_TRANSPORT=http \
   -e GHTRIAGE_HTTP_BEARER_TOKENS \
-  -p 8080:8080 gh-triage-mcp:dev
+  -p 8080:8080 patchfort:dev
 ```
 
 ### CLI Commands
@@ -125,6 +125,7 @@ AI:   [apply_labels handle=ghm1.abc123...] → labels now: bug, needs-repro, win
 
 ## Documentation
 
+- [Changelog](CHANGELOG.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Security Model & Threat Model](docs/THREAT_MODEL.md)
 - [Build Specification](BUILD_SPEC.md)

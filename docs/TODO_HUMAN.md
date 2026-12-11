@@ -1,4 +1,4 @@
-# Human-Required Tasks for gh-triage-mcp
+# Human-Required Tasks for patchfort
 
 This document lists tasks that require human intervention and cannot be automated by the implementing agent.
 
@@ -6,21 +6,21 @@ This document lists tasks that require human intervention and cannot be automate
 
 ### 1. Create PyPI Project
 - [ ] Create account on https://pypi.org if you don't have one
-- [ ] Register the `gh-triage-mcp` package name on PyPI
+- [ ] Register the `patchfort` package name on PyPI
 - [ ] Note: Package name should match the distribution name in `pyproject.toml`
 
 ### 2. Configure Trusted Publishing (Recommended)
-- [ ] Go to PyPI project settings for `gh-triage-mcp`
+- [ ] Go to PyPI project settings for `patchfort`
 - [ ] Add GitHub Actions as a trusted publisher:
   - **Owner**: Your GitHub username/organization
-  - **Repository**: `gh-triage-mcp`
+  - **Repository**: `patchfort`
   - **Workflow**: `.github/workflows/release.yml`
   - **Environment**: `release` (optional but recommended)
 - [ ] This enables keyless publishing from GitHub Actions without API tokens
 
 ### 3. Alternative: Create API Token (If Not Using Trusted Publishing)
 - [ ] Generate a PyPI API token at https://pypi.org/manage/account/token/
-- [ ] Scope: Limit to the `gh-triage-mcp` project only
+- [ ] Scope: Limit to the `patchfort` project only
 - [ ] Add as GitHub repository secret:
   - Secret name: `PYPI_API_TOKEN`
   - Value: Your PyPI token (starts with `pypi-`)
@@ -30,7 +30,7 @@ This document lists tasks that require human intervention and cannot be automate
 ### 1. Create GitHub App
 - [ ] Go to GitHub Settings → Developer settings → GitHub Apps → New GitHub App
 - [ ] Configure:
-  - **Name**: `gh-triage-mcp` (or your preferred name)
+  - **Name**: `patchfort` (or your preferred name)
   - **Homepage URL**: Repository URL
   - **Webhook**: Uncheck "Active" (not needed for this use case)
   
@@ -93,9 +93,9 @@ This document lists tasks that require human intervention and cannot be automate
   ```json
   {
     "mcpServers": {
-      "gh-triage": {
+      "patchfort": {
         "command": "uv",
-        "args": ["run", "gh-triage-mcp"],
+        "args": ["run", "patchfort"],
         "env": {
           "GHTRIAGE_GITHUB_TOKEN": "your-token-here",
           "GHTRIAGE_TIERS": "read,triage",
@@ -164,6 +164,13 @@ openssl rand -hex 32
   - Error rate spikes
   - Rate limit hits
 - [ ] Monitor GitHub API rate limit consumption
+
+## Repository & CI Hardening
+
+- [ ] Pin GitHub Actions in `.github/workflows/ci.yml` and `.github/workflows/release.yml` to full commit SHAs
+- [ ] Pin `python:3.11-slim` base image in `Dockerfile` by digest
+- [ ] Configure GitHub repository settings: branch protection on `main`, secret scanning, push protection, and Dependabot alerts
+- [ ] Verify GHCR package visibility and set a real security disclosure email in `SECURITY.md`
 
 ## Post-Release
 
