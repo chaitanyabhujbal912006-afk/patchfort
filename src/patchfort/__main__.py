@@ -4,21 +4,25 @@ import argparse
 import asyncio
 import hmac
 import sys
+from collections.abc import Sequence
+from importlib.metadata import PackageNotFoundError, version
 
 import uvicorn
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.requests import Request
+from starlette.responses import JSONResponse, PlainTextResponse, Response
+from starlette.types import ASGIApp
 
 from .config import Settings
 from .server import build_server
 
 
 class BearerAuthMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, tokens):
+    def __init__(self, app: ASGIApp, tokens: Sequence[str]) -> None:
         super().__init__(app)
         self._tokens = tuple(tokens)
 
-    async def dispatch(self, request, call_next):
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         if request.url.path == "/healthz":
             return await call_next(request)
         auth = request.headers.get("authorization", "")
@@ -30,8 +34,6 @@ class BearerAuthMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
-
-
 async def async_main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", action="store_true")
@@ -40,9 +42,10 @@ async def async_main() -> None:
 
     if args.version:
         from . import __version__
+
         try:
-            from mcp import __version__ as mcp_version
-        except Exception:
+            mcp_version = version("mcp")
+        except PackageNotFoundError:
             mcp_version = "unknown"
         print(f"patchfort {__version__} (mcp SDK {mcp_version}, spec 2026-07-28)")
         return
@@ -87,11 +90,12 @@ async def async_main() -> None:
                 allowed_hosts=[settings.http_host, f"{settings.http_host}:{settings.http_port}"],
                 allowed_origins=list(settings.origins),
             )
-            from starlette.responses import PlainTextResponse
             app = mcp.streamable_http_app(stateless_http=True, transport_security=ts)
-            app.add_route("/healthz", lambda r: PlainTextResponse("ok"), methods=["GET"])
+            app.add_route("/healthz", lambda _r: PlainTextResponse("ok"), methods=["GET"])
             app.add_middleware(BearerAuthMiddleware, tokens=settings.bearer_tokens)
-            config = uvicorn.Config(app, host=settings.http_host, port=settings.http_port, log_level="info")
+            config = uvicorn.Config(
+                app, host=settings.http_host, port=settings.http_port, log_level="info"
+            )
             server = uvicorn.Server(config)
             await server.serve()
     finally:

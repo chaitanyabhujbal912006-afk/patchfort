@@ -112,11 +112,23 @@ def _register_read_tools(mcp: MCPServer, deps: Deps) -> None:
     """Register read-tier tools."""
     from .tools.read import (
         get_issue as _get_issue,
+    )
+    from .tools.read import (
         get_policy as _get_policy,
+    )
+    from .tools.read import (
         get_pr_diff as _get_pr_diff,
+    )
+    from .tools.read import (
         get_pull_request as _get_pull_request,
+    )
+    from .tools.read import (
         list_labels as _list_labels,
+    )
+    from .tools.read import (
         list_pr_files as _list_pr_files,
+    )
+    from .tools.read import (
         search_issues as _search_issues,
     )
 
@@ -225,7 +237,8 @@ def _register_read_tools(mcp: MCPServer, deps: Deps) -> None:
 
 def _register_triage_tools(mcp: MCPServer, deps: Deps) -> None:
     """Register triage-tier tools."""
-    from .tools.triage import apply_labels as _apply_labels, propose_labels as _propose_labels
+    from .tools.triage import apply_labels as _apply_labels
+    from .tools.triage import propose_labels as _propose_labels
 
     codec = deps.codec
     consumed_store = deps.consumed_store
@@ -264,7 +277,8 @@ def _register_triage_tools(mcp: MCPServer, deps: Deps) -> None:
 
 def _register_write_tools(mcp: MCPServer, deps: Deps) -> None:
     """Register write-tier tools."""
-    from .tools.write import post_comment as _post_comment, propose_comment as _propose_comment
+    from .tools.write import post_comment as _post_comment
+    from .tools.write import propose_comment as _propose_comment
 
     codec = deps.codec
     consumed_store = deps.consumed_store
