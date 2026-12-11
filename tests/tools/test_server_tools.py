@@ -40,7 +40,7 @@ def _extract_payload(result: object) -> dict[str, object]:
 class TestServerToolWrappers:
     async def test_read_tools_via_call_tool(self, tmp_path: Path) -> None:
         settings = _make_settings(tmp_path)
-        mcp, deps = build_server(settings)
+        mcp, deps, _ = build_server(settings)
 
         try:
             with respx.mock:
@@ -120,7 +120,7 @@ class TestServerToolWrappers:
 
     async def test_triage_and_write_tools_via_call_tool(self, tmp_path: Path) -> None:
         settings = _make_settings(tmp_path)
-        mcp, deps = build_server(settings)
+        mcp, deps, _ = build_server(settings)
 
         try:
             with respx.mock:

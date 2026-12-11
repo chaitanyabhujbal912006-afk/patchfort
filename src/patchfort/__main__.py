@@ -73,7 +73,7 @@ def build_http_app(settings: Settings) -> tuple[Any, Deps]:
     """Build Starlette HTTP ASGI app with bearer auth and transport security."""
     from mcp.server.transport_security import TransportSecuritySettings
 
-    mcp, deps = build_server(settings)
+    mcp, deps, _ = build_server(settings)
     ts = TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
         allowed_hosts=[settings.http_host, f"{settings.http_host}:{settings.http_port}"],
@@ -124,9 +124,11 @@ async def async_main() -> None:
     if args.check_config:
         try:
             # build deps to validate token
-            mcp, deps = build_server(settings)
+            mcp, deps, app_client = build_server(settings)
             await deps.github.startup_check(settings.allow_broad_token)
             await deps.github.close()
+            if app_client:
+                await app_client.close()
             print("Configuration OK")
             print(f"  tiers: {settings.tiers}")
             print(f"  allowed_repos: {settings.allowed_repos}")
@@ -135,13 +137,15 @@ async def async_main() -> None:
             print(f"Configuration check failed: {exc}", file=sys.stderr)
             sys.exit(1)
 
-    mcp, deps = build_server(settings)
+    mcp, deps, app_client = build_server(settings)
 
     try:
         await deps.github.startup_check(settings.allow_broad_token)
     except Exception as exc:
         print(f"GitHub token validation failed: {exc}", file=sys.stderr)
         await deps.github.close()
+        if app_client:
+            await app_client.close()
         sys.exit(1)
 
     try:
@@ -156,6 +160,8 @@ async def async_main() -> None:
             await server.serve()
     finally:
         await deps.github.close()
+        if app_client:
+            await app_client.close()
         # Close OAuth validator if present
         if settings.oauth_jwks_url:
             oauth_validator = OAuthValidator(settings)

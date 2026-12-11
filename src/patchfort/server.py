@@ -17,6 +17,7 @@ from .allowlist import RepoPolicy
 from .audit import AuditLogger
 from .config import Settings, Tier
 from .github import GitHubClient
+from .github_app import GitHubAppClient
 from .guard import Guard
 from .handles import HandleCodec, InMemoryConsumedStore, RedisConsumedStore, SqliteConsumedStore
 from .ratelimit import RateLimiter
@@ -67,25 +68,37 @@ class Deps:
     consumed_store: InMemoryConsumedStore | SqliteConsumedStore | RedisConsumedStore | None
 
 
-def build_server(settings: Settings) -> tuple[MCPServer, Deps]:
+def build_server(settings: Settings) -> tuple[MCPServer, Deps, GitHubAppClient | None]:
     """Build MCP server with all dependencies.
 
     Args:
         settings: Server configuration
 
     Returns:
-        Tuple of (server, dependencies)
+        Tuple of (server, dependencies, github_app_client)
     """
     # Build dependencies
     policy = RepoPolicy(settings.repo_patterns)
 
     # Get secrets for audit logger
-    secrets = (
-        settings.github_token.get_secret_value(),
+    secrets_list = [
         *(settings.bearer_tokens),
         settings.handle_secret.get_secret_value() if settings.handle_secret else "",
+    ]
+    app_client: GitHubAppClient | None = None
+    has_github_app = (
+        settings.github_app_id
+        and settings.github_app_private_key
+        and settings.github_app_installation_id
     )
-    audit = AuditLogger(settings.audit_log_path, secrets=secrets)
+    if has_github_app:
+        app_client = GitHubAppClient(settings)
+        # has_github_app ensures these are not None
+        assert settings.github_app_private_key is not None
+        secrets_list.append(settings.github_app_private_key.get_secret_value())
+    else:
+        secrets_list.append(settings.github_token.get_secret_value())
+    audit = AuditLogger(settings.audit_log_path, secrets=tuple(secrets_list))
 
     limiter = RateLimiter(
         read_per_min=settings.rate_limit_per_min,
@@ -94,11 +107,20 @@ def build_server(settings: Settings) -> tuple[MCPServer, Deps]:
 
     guard = Guard(settings, policy, limiter, audit)
 
-    github = GitHubClient(
-        token=settings.github_token.get_secret_value(),
-        api_url=settings.github_api_url,
-        version=__version__,
-    )
+    # Build GitHub client (supports both PAT and GitHub App)
+    if has_github_app:
+        app_client = GitHubAppClient(settings)
+        github = GitHubClient(
+            api_url=settings.github_api_url,
+            version=__version__,
+            token_provider=app_client.get_token,
+        )
+    else:
+        github = GitHubClient(
+            token=settings.github_token.get_secret_value(),
+            api_url=settings.github_api_url,
+            version=__version__,
+        )
 
     # Build handle codec and consumed store if needed
     codec = None
@@ -132,7 +154,7 @@ def build_server(settings: Settings) -> tuple[MCPServer, Deps]:
     if Tier.WRITE in settings.tier_set:
         _register_write_tools(mcp, deps)
 
-    return mcp, deps
+    return mcp, deps, app_client
 
 
 def _register_read_tools(mcp: MCPServer, deps: Deps) -> None:

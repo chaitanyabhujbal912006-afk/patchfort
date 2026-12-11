@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     github_token: SecretStr
     github_api_url: str = "https://api.github.com"
 
+    # GitHub App Authentication
+    github_app_id: int | None = None
+    github_app_private_key: SecretStr | None = None
+    github_app_installation_id: int | None = None
+
     # Security
     tiers: str = "read"
     allowed_repos: str
@@ -141,6 +146,23 @@ class Settings(BaseSettings):
             url.startswith("https://") or url.startswith(("http://127.0.0.1", "http://localhost"))
         ):
             raise ValueError("GHTRIAGE_GITHUB_API_URL must use https://")
+
+        # Validate GitHub authentication
+        has_token = bool(self.github_token.get_secret_value() if self.github_token else "")
+        has_app = all([
+            self.github_app_id is not None,
+            self.github_app_private_key is not None,
+            self.github_app_installation_id is not None,
+        ])
+        if not has_token and not has_app:
+            raise ValueError(
+                "Either GHTRIAGE_GITHUB_TOKEN or GHTRIAGE_GITHUB_APP_ID + "
+                "GHTRIAGE_GITHUB_APP_PRIVATE_KEY + GHTRIAGE_GITHUB_APP_INSTALLATION_ID required"
+            )
+        if has_app and has_token:
+            raise ValueError(
+                "Cannot use both GHTRIAGE_GITHUB_TOKEN and GitHub App authentication simultaneously"
+            )
 
         # Validate HTTP transport config
         if self.transport == "http":

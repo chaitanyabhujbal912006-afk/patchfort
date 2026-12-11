@@ -183,7 +183,7 @@ class TestSecurityE2E:
             allowed_repos="test/repo1",
             tiers="read",
         )
-        mcp, deps = build_server(read_only)
+        mcp, deps, _ = build_server(read_only)
         try:
             tools = await mcp.list_tools()
             names = {t.name for t in tools}
@@ -222,7 +222,7 @@ class TestSecurityE2E:
         assert "repo:evil" not in q
 
     async def test_S5_no_destructive_tools_registered(self) -> None:
-        mcp, deps = build_server(SETTINGS)
+        mcp, deps, _ = build_server(SETTINGS)
         try:
             names = {t.name for t in await mcp.list_tools()}
             forbidden = ("delete", "close", "merge", "create_label", "edit_comment", "transfer")

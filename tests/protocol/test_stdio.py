@@ -37,14 +37,14 @@ def make_settings(tiers: str = "read") -> Settings:
 class TestStdioToolsList:
     async def test_read_only_exposes_read_tools(self):
         settings = make_settings("read")
-        mcp, _ = build_server(settings)
+        mcp, _, _ = build_server(settings)
         tools = await mcp.list_tools()
         names = {t.name for t in tools}
         assert names == READ_TOOLS
 
     async def test_triage_tier_adds_propose_labels_and_apply(self):
         settings = make_settings("read,triage")
-        mcp, _ = build_server(settings)
+        mcp, _, _ = build_server(settings)
         tools = await mcp.list_tools()
         names = {t.name for t in tools}
         assert "propose_labels" in names
@@ -52,7 +52,7 @@ class TestStdioToolsList:
 
     async def test_write_tier_adds_comment_tools(self):
         settings = make_settings("read,triage,write")
-        mcp, _ = build_server(settings)
+        mcp, _, _ = build_server(settings)
         tools = await mcp.list_tools()
         names = {t.name for t in tools}
         assert "propose_comment" in names
@@ -60,7 +60,7 @@ class TestStdioToolsList:
 
     async def test_default_config_no_write_tools(self):
         settings = make_settings("read")
-        mcp, _ = build_server(settings)
+        mcp, _, _ = build_server(settings)
         tools = await mcp.list_tools()
         names = {t.name for t in tools}
         assert "propose_labels" not in names

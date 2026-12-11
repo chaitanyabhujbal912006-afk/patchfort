@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Awaitable, Callable
 from typing import Any
 from urllib.parse import quote
 
@@ -82,19 +83,27 @@ def build_search_query(
 class GitHubClient:
     """Async GitHub REST API client."""
 
-    def __init__(self, token: str, api_url: str, version: str) -> None:
+    def __init__(
+        self,
+        token: str | None = None,
+        api_url: str = "https://api.github.com",
+        version: str = "0.1.0",
+        token_provider: Callable[[], str | Awaitable[str]] | None = None,
+    ) -> None:
         """Initialize GitHub client.
 
         Args:
-            token: GitHub personal access token
+            token: GitHub personal access token (static)
             api_url: GitHub API base URL
             version: Server version for User-Agent
+            token_provider: Optional callable that returns a fresh token (for GitHub App)
         """
-        self._token = token
+        self._static_token = token
+        self._token_provider = token_provider
         self._api_url = api_url.rstrip("/")
+        self._version = version
         self._client = httpx.AsyncClient(
             headers={
-                "Authorization": f"Bearer {token}",
                 "Accept": "application/vnd.github+json",
                 "X-GitHub-Api-Version": _API_VERSION,
                 "User-Agent": f"patchfort/{version}",
@@ -102,6 +111,18 @@ class GitHubClient:
             timeout=httpx.Timeout(15.0, connect=5.0),
             follow_redirects=False,
         )
+
+    async def _get_auth_header(self) -> dict[str, str]:
+        """Get authorization header with current token."""
+        if self._token_provider:
+            token = self._token_provider()
+            if asyncio.iscoroutine(token):
+                token = await token
+        elif self._static_token:
+            token = self._static_token
+        else:
+            raise RuntimeError("No GitHub token or token provider configured")
+        return {"Authorization": f"Bearer {token}"}
 
     async def close(self) -> None:
         """Close the HTTP client."""
@@ -146,81 +167,77 @@ class GitHubClient:
         # Other errors
         raise UpstreamError(f"GitHub returned {status}.")
 
-    async def _get(self, path: str, **params: Any) -> Any:
-        """Execute GET request with retries.
-
-        Args:
-            path: API path (without base URL)
-            **params: Query parameters
-
-        Returns:
-            JSON response (dict or list)
-
-        Raises:
-            GhTriageError: On error
-        """
+    async def _request(
+        self, method: str, path: str, **kwargs: Any
+    ) -> httpx.Response:
+        """Execute HTTP request with auth header."""
         url = f"{self._api_url}{path}"
+        auth_header = await self._get_auth_header()
+        headers = {**auth_header, **kwargs.pop("headers", {})}
 
-        # Retry logic for GET (idempotent)
-        for attempt in range(3):
-            try:
-                response = await self._client.get(url, params=params)
-                # Retry server errors on idempotent GET
-                if response.status_code in (502, 503, 504) and attempt < 2:
+        if method == "GET":
+            # Retry logic for GET (idempotent)
+            for attempt in range(3):
+                try:
+                    response = await self._client.get(url, headers=headers, **kwargs)
+                    # Retry server errors on idempotent GET
+                    if response.status_code in (502, 503, 504) and attempt < 2:
+                        await asyncio.sleep(0.5 * (2**attempt))
+                        continue
+                    self._handle_status(response)
+                    return response
+                except (httpx.TransportError, httpx.TimeoutException) as exc:
+                    if attempt == 2:  # Last attempt
+                        raise UpstreamError("Failed to connect to GitHub API.") from exc
+                    # Exponential backoff
                     await asyncio.sleep(0.5 * (2**attempt))
-                    continue
-                self._handle_status(response)
-                result = response.json()
-                if not isinstance(result, (dict, list)):
-                    raise UpstreamError("Unexpected response from GitHub API.")
-                return result
-            except (httpx.TransportError, httpx.TimeoutException) as exc:
-                if attempt == 2:  # Last attempt
-                    raise UpstreamError("Failed to connect to GitHub API.") from exc
-                # Exponential backoff
-                await asyncio.sleep(0.5 * (2**attempt))
-            except httpx.HTTPStatusError as exc:
-                # Don't retry on HTTP errors
-                self._handle_status(exc.response)
-                raise
+                except httpx.HTTPStatusError as exc:
+                    # Don't retry on HTTP errors
+                    self._handle_status(exc.response)
+                    raise
 
-        raise UpstreamError("Failed to connect to GitHub API.")
+            raise UpstreamError("Failed to connect to GitHub API.")
+        else:
+            # POST, DELETE, etc. (no retries)
+            response = await self._client.request(method, url, headers=headers, **kwargs)
+            self._handle_status(response)
+            return response
 
-    async def _post(self, path: str, json: dict[str, Any]) -> Any:
-        """Execute POST request (no retries).
-
-        Args:
-            path: API path
-            json: JSON body
-
-        Returns:
-            JSON response (dict or list)
-
-        Raises:
-            GhTriageError: On error
-        """
-        url = f"{self._api_url}{path}"
-        response = await self._client.post(url, json=json)
-        self._handle_status(response)
+    async def _get(self, path: str, **params: Any) -> Any:
+        """Execute GET request with retries."""
+        response = await self._request("GET", path, params=params)
         result = response.json()
         if not isinstance(result, (dict, list)):
             raise UpstreamError("Unexpected response from GitHub API.")
         return result
 
-    async def _delete(self, path: str) -> None:
+    async def _post(self, path: str, json: dict[str, Any]) -> Any:
+        """Execute POST request (no retries)."""
+        response = await self._request("POST", path, json=json)
+        result = response.json()
+        if not isinstance(result, (dict, list)):
+            raise UpstreamError("Unexpected response from GitHub API.")
+        return result
+
+    async def _delete(self, path: str, **kwargs: Any) -> None:
         """Execute DELETE request (no retries).
 
         Args:
             path: API path
+            kwargs: Additional headers
 
         Raises:
-            GhTriageError: On error
+            NotFound: If 404 and not acceptable
+            UpstreamError: On other errors
         """
         url = f"{self._api_url}{path}"
-        response = await self._client.delete(url)
+        auth_header = await self._get_auth_header()
+        headers = {**auth_header, **kwargs.get("headers", {})} if kwargs else auth_header
+        response = await self._client.delete(url, headers=headers)
         # 404 on delete is acceptable (already removed)
-        if response.status_code != 404:
-            self._handle_status(response)
+        if response.status_code == 404:
+            return
+        self._handle_status(response)
 
     async def startup_check(self, allow_broad_token: bool = False) -> None:
         """Verify token and check for overly broad permissions.
@@ -232,7 +249,7 @@ class GitHubClient:
             Unauthorized: If token is invalid
             UpstreamError: On other errors
         """
-        response = await self._client.get(f"{self._api_url}/rate_limit")
+        response = await self._request("GET", "/rate_limit")
         self._handle_status(response)
 
         # Check for classic token broad scopes
@@ -303,7 +320,8 @@ class GitHubClient:
             Tuple of (diff_text, was_truncated)
         """
         url = f"{self._api_url}/repos/{repo}/pulls/{number}"
-        headers = {**self._client.headers, "Accept": "application/vnd.github.diff"}
+        auth_header = await self._get_auth_header()
+        headers = {**auth_header, "Accept": "application/vnd.github.diff"}
 
         content = bytearray()
         truncated = False
