@@ -26,7 +26,9 @@ def make_deps():
     audit = AuditLogger(None, secrets=())
     limiter = RateLimiter(SETTINGS.rate_limit_per_min, SETTINGS.write_rate_limit_per_min)
     guard = Guard(SETTINGS, POLICY, limiter, audit)
-    codec = HandleCodec(SETTINGS.handle_secret.get_secret_value().encode(), SETTINGS.handle_ttl_seconds)
+    codec = HandleCodec(
+        SETTINGS.handle_secret.get_secret_value().encode(), SETTINGS.handle_ttl_seconds
+    )
     store = InMemoryConsumedStore()
     return guard, codec, store
 
@@ -38,20 +40,20 @@ class FakeGitHub:
         self.added = None
         self.removed = []
 
-    async def get_issue(self, repo, number):
+    async def get_issue(self, repo, number):  # noqa: ARG002
         return self.issue
 
-    async def get_issue_labels(self, repo, number):
+    async def get_issue_labels(self, repo, number):  # noqa: ARG002
         return list(self.issue["labels"])
 
-    async def list_labels(self, repo, page=1):
+    async def list_labels(self, repo, page=1):  # noqa: ARG002
         return self.repo_labels
 
-    async def add_labels(self, repo, number, labels):
+    async def add_labels(self, repo, number, labels):  # noqa: ARG002
         self.added = labels
-        return [{"name": l} for l in labels]
+        return [{"name": label} for label in labels]
 
-    async def remove_label(self, repo, number, label):
+    async def remove_label(self, repo, number, label):  # noqa: ARG002
         self.removed.append(label)
 
 
@@ -101,7 +103,9 @@ class TestApplyLabels:
             ProposeLabelsInput(repo="test/repo1", number=1, add=["bug"], remove=["needs-triage"]),
             guard, gh, codec,
         )
-        out = await triage.apply_labels(ApplyLabelsInput(handle=prop.handle), guard, gh, codec, store, POLICY)
+        out = await triage.apply_labels(
+            ApplyLabelsInput(handle=prop.handle), guard, gh, codec, store, POLICY
+        )
         assert gh.added == ["bug"]
         assert "needs-triage" in gh.removed
         assert out.repo == "test/repo1"
@@ -114,9 +118,13 @@ class TestApplyLabels:
             ProposeLabelsInput(repo="test/repo1", number=1, add=["bug"]),
             guard, gh, codec,
         )
-        await triage.apply_labels(ApplyLabelsInput(handle=prop.handle), guard, gh, codec, store, POLICY)
+        await triage.apply_labels(
+            ApplyLabelsInput(handle=prop.handle), guard, gh, codec, store, POLICY
+        )
         with pytest.raises(HandleReplayed):
-            await triage.apply_labels(ApplyLabelsInput(handle=prop.handle), guard, gh, codec, store, POLICY)
+            await triage.apply_labels(
+                ApplyLabelsInput(handle=prop.handle), guard, gh, codec, store, POLICY
+            )
 
     async def test_expired_handle(self, gh):
         from patchfort.errors import HandleExpired
@@ -128,4 +136,6 @@ class TestApplyLabels:
             guard, gh, c2,
         )
         with pytest.raises(HandleExpired):
-            await triage.apply_labels(ApplyLabelsInput(handle=prop.handle), guard, gh, codec, store, POLICY)
+            await triage.apply_labels(
+                ApplyLabelsInput(handle=prop.handle), guard, gh, codec, store, POLICY
+            )

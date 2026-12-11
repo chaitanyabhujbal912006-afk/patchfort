@@ -26,7 +26,9 @@ def make_deps():
     audit = AuditLogger(None, secrets=())
     limiter = RateLimiter(SETTINGS.rate_limit_per_min, SETTINGS.write_rate_limit_per_min)
     guard = Guard(SETTINGS, POLICY, limiter, audit)
-    codec = HandleCodec(SETTINGS.handle_secret.get_secret_value().encode(), SETTINGS.handle_ttl_seconds)
+    codec = HandleCodec(
+        SETTINGS.handle_secret.get_secret_value().encode(), SETTINGS.handle_ttl_seconds
+    )
     store = InMemoryConsumedStore()
     return guard, codec, store
 
@@ -36,10 +38,10 @@ class FakeGitHub:
         self.issue = {"number": 1, "title": "Bug"}
         self.created = None
 
-    async def get_issue(self, repo, number):
+    async def get_issue(self, repo, number):  # noqa: ARG002
         return self.issue
 
-    async def create_comment(self, repo, number, body):
+    async def create_comment(self, repo, number, body):  # noqa: ARG002
         self.created = body
         return {"id": 42, "html_url": "https://github.com/test/repo1/issues/1#comment-42"}
 
@@ -102,6 +104,10 @@ class TestPostComment:
             ProposeCommentInput(repo="test/repo1", number=1, body="Looks good."),
             guard, gh, codec, SETTINGS,
         )
-        await write.post_comment(PostCommentInput(handle=prop.handle), guard, gh, codec, store, POLICY)
+        await write.post_comment(
+            PostCommentInput(handle=prop.handle), guard, gh, codec, store, POLICY
+        )
         with pytest.raises(HandleReplayed):
-            await write.post_comment(PostCommentInput(handle=prop.handle), guard, gh, codec, store, POLICY)
+            await write.post_comment(
+                PostCommentInput(handle=prop.handle), guard, gh, codec, store, POLICY
+            )
