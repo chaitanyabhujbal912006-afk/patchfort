@@ -70,7 +70,7 @@ jobs:
           images: ghcr.io/${{ github.repository }}
 
       - name: Build and push image
-        uses: docker/build-push-action@v6  # TODO(human): pin to full commit SHA
+        uses: docker/build-push-action@v7  # TODO(human): pin to full commit SHA
         with:
           context: .
           push: true
