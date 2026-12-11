@@ -1,4 +1,4 @@
-.PHONY: help check lint format typecheck test coverage clean install dev audit
+.PHONY: help check lint format typecheck test coverage clean install dev audit build docker run-stdio run-http inspector
 
 help:
 	@echo "patchfort - MCP server for GitHub triage"
@@ -14,6 +14,11 @@ help:
 	@echo "  make clean      - Remove build artifacts and cache"
 	@echo "  make install    - Install package in development mode"
 	@echo "  make dev        - Install with dev dependencies"
+	@echo "  make build      - Build sdist and wheel"
+	@echo "  make docker     - Build Docker image"
+	@echo "  make run-stdio  - Run server over stdio"
+	@echo "  make run-http   - Run server over Streamable HTTP"
+	@echo "  make inspector  - Launch MCP Inspector against stdio server"
 
 check: lint typecheck test
 
@@ -51,3 +56,18 @@ install:
 
 dev:
 	uv pip install -e ".[dev]"
+
+build:
+	uv build
+
+docker:
+	docker build -t patchfort:dev .
+
+run-stdio:
+	uv run patchfort
+
+run-http:
+	GHTRIAGE_TRANSPORT=http uv run patchfort
+
+inspector:
+	./scripts/dev_inspector.sh

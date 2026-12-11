@@ -11,14 +11,17 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src/ ./src/
 
 # Install package
-RUN uv pip install --system -e .
+RUN uv pip install --system --no-cache .
 
-# Create non-root user
+# Create non-root user and persistent data volume for handle store
 RUN useradd -m -u 1000 patchfort && \
-    chown -R patchfort:patchfort /app
+    mkdir -p /data && \
+    chown -R patchfort:patchfort /app /data
 
 # Switch to non-root user
 USER patchfort
+
+VOLUME ["/data"]
 
 # Expose HTTP port (if using HTTP transport)
 EXPOSE 8080
