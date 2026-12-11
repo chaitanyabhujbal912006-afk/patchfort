@@ -12,7 +12,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4  # TODO(human): pin to full commit SHA
+      - uses: actions/checkout@v7  # TODO(human): pin to full commit SHA
 
       - name: Set up Python
         uses: actions/setup-python@v5  # TODO(human): pin to full commit SHA
@@ -54,7 +54,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4  # TODO(human): pin to full commit SHA
+      - uses: actions/checkout@v7  # TODO(human): pin to full commit SHA
 
       - name: Log in to GHCR
         uses: docker/login-action@v3  # TODO(human): pin to full commit SHA
