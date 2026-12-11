@@ -1,0 +1,18 @@
+{
+  "number": 7,
+  "title": "Fix timeout handling in client",
+  "state": "open",
+  "draft": false,
+  "merged": false,
+  "user": { "login": "octo-contrib" },
+  "base": { "ref": "main" },
+  "head": { "ref": "fix-timeout" },
+  "additions": 12,
+  "deletions": 3,
+  "changed_files": 1,
+  "labels": [{ "name": "bug" }],
+  "created_at": "2026-01-01T00:00:00Z",
+  "updated_at": "2026-01-02T00:00:00Z",
+  "body": "Sets explicit connect and total timeout values.",
+  "html_url": "https://github.com/test/repo1/pull/7"
+}
