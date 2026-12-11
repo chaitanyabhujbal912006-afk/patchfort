@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     handle_secret: SecretStr | None = None
     handle_ttl_seconds: int = Field(600, ge=30, le=3600)
     handle_store_path: str | None = None
+    handle_store_redis_url: str | None = None
 
     # Limits
     max_output_chars: int = Field(20_000, ge=1_000, le=200_000)

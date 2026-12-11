@@ -18,7 +18,7 @@ from .audit import AuditLogger
 from .config import Settings, Tier
 from .github import GitHubClient
 from .guard import Guard
-from .handles import HandleCodec, InMemoryConsumedStore, SqliteConsumedStore
+from .handles import HandleCodec, InMemoryConsumedStore, RedisConsumedStore, SqliteConsumedStore
 from .ratelimit import RateLimiter
 
 # Server instructions for the model
@@ -64,7 +64,7 @@ class Deps:
     github: GitHubClient
     policy: RepoPolicy
     codec: HandleCodec | None
-    consumed_store: InMemoryConsumedStore | SqliteConsumedStore | None
+    consumed_store: InMemoryConsumedStore | SqliteConsumedStore | RedisConsumedStore | None
 
 
 def build_server(settings: Settings) -> tuple[MCPServer, Deps]:
@@ -102,14 +102,16 @@ def build_server(settings: Settings) -> tuple[MCPServer, Deps]:
 
     # Build handle codec and consumed store if needed
     codec = None
-    consumed_store: InMemoryConsumedStore | SqliteConsumedStore | None = None
+    consumed_store: InMemoryConsumedStore | SqliteConsumedStore | RedisConsumedStore | None = None
     if Tier.TRIAGE in settings.tier_set or Tier.WRITE in settings.tier_set:
         secret = (
             settings.handle_secret.get_secret_value().encode() if settings.handle_secret else b""
         )
         codec = HandleCodec(secret, settings.handle_ttl_seconds)
 
-        if settings.handle_store_path:
+        if settings.handle_store_redis_url:
+            consumed_store = RedisConsumedStore(settings.handle_store_redis_url)
+        elif settings.handle_store_path:
             consumed_store = SqliteConsumedStore(settings.handle_store_path)
         else:
             consumed_store = InMemoryConsumedStore()

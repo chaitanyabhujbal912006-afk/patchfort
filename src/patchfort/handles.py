@@ -25,9 +25,14 @@ import sqlite3
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from typing import Any, Protocol
+from typing import Any, Protocol, TYPE_CHECKING
+
+import redis.asyncio as redis
 
 from .errors import HandleExpired, InvalidHandle
+
+if TYPE_CHECKING:
+    from redis.asyncio import Redis
 
 _PREFIX = "ghm1"
 _MAX_TOKEN_LEN = 8192
@@ -224,3 +229,56 @@ class SqliteConsumedStore:
     async def consume(self, jti: str, exp: int) -> bool:
         """Mark JTI as consumed (async wrapper)."""
         return await asyncio.to_thread(self._consume_sync, jti, exp)
+
+
+class RedisConsumedStore:
+    """Redis-backed consumed handle store (multi-instance safe)."""
+
+    def __init__(
+        self,
+        url: str,
+        clock: Callable[[], float] = time.time,
+        key_prefix: str = "patchfort:consumed:",
+    ) -> None:
+        """Initialize Redis store.
+
+        Args:
+            url: Redis connection URL (e.g., redis://localhost:6379/0)
+            clock: Clock function (injectable for testing)
+            key_prefix: Prefix for Redis keys
+        """
+        self._url = url
+        self._clock = clock
+        self._key_prefix = key_prefix
+        self._client: Redis | None = None
+
+    async def _get_client(self) -> Redis:
+        """Get or create Redis client."""
+        if self._client is None:
+            self._client = redis.from_url(self._url, decode_responses=True)
+        return self._client
+
+    async def close(self) -> None:
+        """Close Redis connection."""
+        if self._client is not None:
+            await self._client.aclose()
+            self._client = None
+
+    async def consume(self, jti: str, exp: int) -> bool:
+        """Mark JTI as consumed using Redis SET NX with TTL.
+
+        Args:
+            jti: Handle unique ID
+            exp: Handle expiry timestamp (Unix timestamp)
+
+        Returns:
+            True if first consumption, False if replayed
+        """
+        client = await self._get_client()
+        key = f"{self._key_prefix}{jti}"
+        now = int(self._clock())
+        ttl = max(1, exp - now)
+
+        # Use SET NX EX for atomic check-and-set with TTL
+        result = await client.set(key, "1", nx=True, ex=ttl)
+        return result is True
