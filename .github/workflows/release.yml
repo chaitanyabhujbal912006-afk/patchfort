@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4  # TODO(human): pin to full commit SHA
 
       - name: Set up Python
-        uses: actions/setup-python@v5  # TODO(human): pin to full commit SHA
+        uses: actions/setup-python@v7  # TODO(human): pin to full commit SHA
         with:
           python-version: "3.12"
 
