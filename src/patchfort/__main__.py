@@ -6,6 +6,7 @@ import hmac
 import sys
 from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, version
+from typing import Any
 
 import uvicorn
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
@@ -14,7 +15,13 @@ from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.types import ASGIApp
 
 from .config import Settings
-from .server import build_server
+from .server import (
+    Deps,
+    build_server,
+    principal_for_token,
+    reset_current_principal,
+    set_current_principal,
+)
 
 
 class BearerAuthMiddleware(BaseHTTPMiddleware):
@@ -31,7 +38,27 @@ class BearerAuthMiddleware(BaseHTTPMiddleware):
         token = auth[7:].strip()
         if not any(hmac.compare_digest(token, t) for t in self._tokens):
             return JSONResponse({"error": "unauthorized"}, status_code=401)
-        return await call_next(request)
+        ctx_token = set_current_principal(principal_for_token(token))
+        try:
+            return await call_next(request)
+        finally:
+            reset_current_principal(ctx_token)
+
+
+def build_http_app(settings: Settings) -> tuple[Any, Deps]:
+    """Build Starlette HTTP ASGI app with bearer auth and transport security."""
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    mcp, deps = build_server(settings)
+    ts = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[settings.http_host, f"{settings.http_host}:{settings.http_port}"],
+        allowed_origins=list(settings.origins),
+    )
+    app = mcp.streamable_http_app(stateless_http=True, transport_security=ts)
+    app.add_route("/healthz", lambda _r: PlainTextResponse("ok"), methods=["GET"])
+    app.add_middleware(BearerAuthMiddleware, tokens=settings.bearer_tokens)
+    return app, deps
 
 
 async def async_main() -> None:
@@ -83,16 +110,7 @@ async def async_main() -> None:
         if settings.transport == "stdio":
             mcp.run(transport="stdio")
         else:
-            from mcp.server.transport_security import TransportSecuritySettings
-
-            ts = TransportSecuritySettings(
-                enable_dns_rebinding_protection=True,
-                allowed_hosts=[settings.http_host, f"{settings.http_host}:{settings.http_port}"],
-                allowed_origins=list(settings.origins),
-            )
-            app = mcp.streamable_http_app(stateless_http=True, transport_security=ts)
-            app.add_route("/healthz", lambda _r: PlainTextResponse("ok"), methods=["GET"])
-            app.add_middleware(BearerAuthMiddleware, tokens=settings.bearer_tokens)
+            app, _ = build_http_app(settings)
             config = uvicorn.Config(
                 app, host=settings.http_host, port=settings.http_port, log_level="info"
             )

@@ -33,6 +33,7 @@ async def propose_comment(
     github: GitHubClient,
     codec: HandleCodec,
     settings: Settings,
+    principal: str = "local",
 ) -> ProposeCommentOutput:
     """Propose a comment (no mutation).
 
@@ -59,7 +60,7 @@ async def propose_comment(
             repo=repo,
             number=inp.number,
             data={"body": processed_body},
-            principal="local",  # TODO: Get from context
+            principal=principal,
         )
 
         # Format expiry
@@ -78,7 +79,7 @@ async def propose_comment(
     return await guard.run(
         tool="propose_comment",
         tier=Tier.WRITE,
-        principal="local",
+        principal=principal,
         repo=inp.repo,
         number=inp.number,
         fn=work,
@@ -92,6 +93,7 @@ async def post_comment(
     codec: HandleCodec,
     consumed: ConsumedStore,
     policy: Any,  # RepoPolicy
+    principal: str = "local",
 ) -> PostCommentOutput:
     """Post a comment using a handle (mutation).
 
@@ -100,7 +102,7 @@ async def post_comment(
 
     async def work(_repo: str | None) -> PostCommentOutput:
         # Verify handle
-        payload = codec.verify(inp.handle, expected_kind="comment.v1", principal="local")
+        payload = codec.verify(inp.handle, expected_kind="comment.v1", principal=principal)
 
         # Re-check repo allowlist from handle
         repo = policy.check(payload.repo)
@@ -129,7 +131,7 @@ async def post_comment(
     return await guard.run(
         tool="post_comment",
         tier=Tier.WRITE,
-        principal="local",
+        principal=principal,
         repo=None,  # Encoded in handle
         number=None,  # Encoded in handle
         fn=work,

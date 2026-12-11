@@ -85,6 +85,8 @@ class TestStdioStdoutCleanliness:
         thread.start()
         try:
             env = os.environ.copy()
+            for proxy_var in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+                env.pop(proxy_var, None)
             env["GHTRIAGE_GITHUB_TOKEN"] = "ghp_test1234567890123456789012345678901234"
             env["GHTRIAGE_ALLOWED_REPOS"] = "test/repo1"
             env["GHTRIAGE_TIERS"] = "read"

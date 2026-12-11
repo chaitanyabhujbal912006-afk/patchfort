@@ -31,6 +31,7 @@ async def propose_labels(
     guard: Guard,
     github: GitHubClient,
     codec: HandleCodec,
+    principal: str = "local",
 ) -> ProposeLabelsOutput:
     """Propose label changes (no mutation).
 
@@ -74,7 +75,7 @@ async def propose_labels(
             repo=repo,
             number=inp.number,
             data={"add": inp.add, "remove": inp.remove},
-            principal="local",  # TODO: Get from context
+            principal=principal,
         )
 
         # Format expiry
@@ -96,7 +97,7 @@ async def propose_labels(
     return await guard.run(
         tool="propose_labels",
         tier=Tier.TRIAGE,
-        principal="local",
+        principal=principal,
         repo=inp.repo,
         number=inp.number,
         fn=work,
@@ -110,6 +111,7 @@ async def apply_labels(
     codec: HandleCodec,
     consumed: ConsumedStore,
     policy: Any,  # RepoPolicy
+    principal: str = "local",
 ) -> ApplyLabelsOutput:
     """Apply label changes using a handle (mutation).
 
@@ -118,7 +120,7 @@ async def apply_labels(
 
     async def work(_repo: str | None) -> ApplyLabelsOutput:
         # Verify handle (outside repo param since handle encodes it)
-        payload = codec.verify(inp.handle, expected_kind="labels.v1", principal="local")
+        payload = codec.verify(inp.handle, expected_kind="labels.v1", principal=principal)
 
         # Re-check repo allowlist from handle
         repo = policy.check(payload.repo)
@@ -158,7 +160,7 @@ async def apply_labels(
     return await guard.run(
         tool="apply_labels",
         tier=Tier.TRIAGE,
-        principal="local",
+        principal=principal,
         repo=None,  # Encoded in handle
         number=None,  # Encoded in handle
         fn=work,

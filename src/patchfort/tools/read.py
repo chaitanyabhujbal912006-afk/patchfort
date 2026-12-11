@@ -34,7 +34,9 @@ if TYPE_CHECKING:
     from ..guard import Guard
 
 
-async def get_policy(settings: Settings, guard: Guard) -> PolicyInfo:
+async def get_policy(
+    settings: Settings, guard: Guard, principal: str = "local"
+) -> PolicyInfo:
     """Get server policy and capabilities.
 
     This tool helps the model understand what the server can do.
@@ -58,14 +60,16 @@ async def get_policy(settings: Settings, guard: Guard) -> PolicyInfo:
     return await guard.run(
         tool="get_policy",
         tier=Tier.READ,
-        principal="local",  # TODO: Get from context
+        principal=principal,
         repo=None,
         number=None,
         fn=work,
     )
 
 
-async def list_labels(inp: ListLabelsInput, guard: Guard, github: GitHubClient) -> LabelsOutput:
+async def list_labels(
+    inp: ListLabelsInput, guard: Guard, github: GitHubClient, principal: str = "local"
+) -> LabelsOutput:
     """List labels available in a repository."""
 
     async def work(repo: str | None) -> LabelsOutput:
@@ -89,7 +93,7 @@ async def list_labels(inp: ListLabelsInput, guard: Guard, github: GitHubClient) 
     return await guard.run(
         tool="list_labels",
         tier=Tier.READ,
-        principal="local",
+        principal=principal,
         repo=inp.repo,
         number=None,
         fn=work,
@@ -97,7 +101,11 @@ async def list_labels(inp: ListLabelsInput, guard: Guard, github: GitHubClient) 
 
 
 async def search_issues(
-    inp: SearchIssuesInput, guard: Guard, github: GitHubClient, settings: Settings  # noqa: ARG001
+    inp: SearchIssuesInput,
+    guard: Guard,
+    github: GitHubClient,
+    settings: Settings,  # noqa: ARG001
+    principal: str = "local",
 ) -> SearchIssuesOutput:
     """Search issues or pull requests."""
     from ..github import build_search_query
@@ -147,7 +155,7 @@ async def search_issues(
     return await guard.run(
         tool="search_issues",
         tier=Tier.READ,
-        principal="local",
+        principal=principal,
         repo=inp.repo,
         number=None,
         fn=work,
@@ -155,7 +163,11 @@ async def search_issues(
 
 
 async def get_issue(
-    inp: GetIssueInput, guard: Guard, github: GitHubClient, settings: Settings
+    inp: GetIssueInput,
+    guard: Guard,
+    github: GitHubClient,
+    settings: Settings,
+    principal: str = "local",
 ) -> IssueDetail:
     """Get detailed issue or PR information."""
 
@@ -217,7 +229,7 @@ async def get_issue(
     return await guard.run(
         tool="get_issue",
         tier=Tier.READ,
-        principal="local",
+        principal=principal,
         repo=inp.repo,
         number=inp.number,
         fn=work,
@@ -225,7 +237,11 @@ async def get_issue(
 
 
 async def get_pull_request(
-    inp: GetPullRequestInput, guard: Guard, github: GitHubClient, settings: Settings
+    inp: GetPullRequestInput,
+    guard: Guard,
+    github: GitHubClient,
+    settings: Settings,
+    principal: str = "local",
 ) -> PullRequestDetail:
     """Get detailed pull request information."""
 
@@ -262,14 +278,16 @@ async def get_pull_request(
     return await guard.run(
         tool="get_pull_request",
         tier=Tier.READ,
-        principal="local",
+        principal=principal,
         repo=inp.repo,
         number=inp.number,
         fn=work,
     )
 
 
-async def list_pr_files(inp: ListPrFilesInput, guard: Guard, github: GitHubClient) -> PrFilesOutput:
+async def list_pr_files(
+    inp: ListPrFilesInput, guard: Guard, github: GitHubClient, principal: str = "local"
+) -> PrFilesOutput:
     """List files changed in a pull request."""
 
     async def work(repo: str | None) -> PrFilesOutput:
@@ -294,7 +312,7 @@ async def list_pr_files(inp: ListPrFilesInput, guard: Guard, github: GitHubClien
     return await guard.run(
         tool="list_pr_files",
         tier=Tier.READ,
-        principal="local",
+        principal=principal,
         repo=inp.repo,
         number=inp.number,
         fn=work,
@@ -302,7 +320,11 @@ async def list_pr_files(inp: ListPrFilesInput, guard: Guard, github: GitHubClien
 
 
 async def get_pr_diff(
-    inp: GetPrDiffInput, guard: Guard, github: GitHubClient, settings: Settings
+    inp: GetPrDiffInput,
+    guard: Guard,
+    github: GitHubClient,
+    settings: Settings,
+    principal: str = "local",
 ) -> PrDiffOutput:
     """Get pull request diff."""
 
@@ -348,7 +370,7 @@ async def get_pr_diff(
     return await guard.run(
         tool="get_pr_diff",
         tier=Tier.READ,
-        principal="local",
+        principal=principal,
         repo=inp.repo,
         number=inp.number,
         fn=work,
