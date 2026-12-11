@@ -15,6 +15,7 @@ from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.types import ASGIApp
 
 from .config import Settings
+from .oauth import OAuthValidator
 from .server import (
     Deps,
     build_server,
@@ -25,9 +26,17 @@ from .server import (
 
 
 class BearerAuthMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app: ASGIApp, tokens: Sequence[str]) -> None:
+    """Bearer token authentication middleware supporting static tokens and OAuth 2.1 JWT."""
+
+    def __init__(
+        self,
+        app: ASGIApp,
+        static_tokens: Sequence[str],
+        oauth_validator: OAuthValidator | None = None,
+    ) -> None:
         super().__init__(app)
-        self._tokens = tuple(tokens)
+        self._static_tokens = tuple(static_tokens)
+        self._oauth_validator = oauth_validator
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         if request.url.path == "/healthz":
@@ -36,13 +45,28 @@ class BearerAuthMiddleware(BaseHTTPMiddleware):
         if not auth.lower().startswith("bearer "):
             return JSONResponse({"error": "unauthorized"}, status_code=401)
         token = auth[7:].strip()
-        if not any(hmac.compare_digest(token, t) for t in self._tokens):
-            return JSONResponse({"error": "unauthorized"}, status_code=401)
-        ctx_token = set_current_principal(principal_for_token(token))
-        try:
-            return await call_next(request)
-        finally:
-            reset_current_principal(ctx_token)
+
+        # Try static tokens first
+        if any(hmac.compare_digest(token, t) for t in self._static_tokens):
+            ctx_token = set_current_principal(principal_for_token(token))
+            try:
+                return await call_next(request)
+            finally:
+                reset_current_principal(ctx_token)
+
+        # Try OAuth JWT validation
+        if self._oauth_validator:
+            try:
+                principal = await self._oauth_validator.validate(token)
+                ctx_token = set_current_principal(principal)
+                try:
+                    return await call_next(request)
+                finally:
+                    reset_current_principal(ctx_token)
+            except Exception:
+                pass
+
+        return JSONResponse({"error": "unauthorized"}, status_code=401)
 
 
 def build_http_app(settings: Settings) -> tuple[Any, Deps]:
@@ -57,7 +81,21 @@ def build_http_app(settings: Settings) -> tuple[Any, Deps]:
     )
     app = mcp.streamable_http_app(stateless_http=True, transport_security=ts)
     app.add_route("/healthz", lambda _r: PlainTextResponse("ok"), methods=["GET"])
-    app.add_middleware(BearerAuthMiddleware, tokens=settings.bearer_tokens)
+
+    oauth_validator = None
+    if settings.oauth_jwks_url:
+        oauth_validator = OAuthValidator(settings)
+
+    app.add_middleware(
+        BearerAuthMiddleware,
+        static_tokens=settings.bearer_tokens,
+        oauth_validator=oauth_validator,
+    )
+
+    # Store oauth_validator for cleanup
+    if oauth_validator:
+        app.state.oauth_validator = oauth_validator
+
     return app, deps
 
 
@@ -118,6 +156,10 @@ async def async_main() -> None:
             await server.serve()
     finally:
         await deps.github.close()
+        # Close OAuth validator if present
+        if settings.oauth_jwks_url:
+            oauth_validator = OAuthValidator(settings)
+            await oauth_validator.close()
 
 
 def main() -> None:

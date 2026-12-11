@@ -66,6 +66,12 @@ class Settings(BaseSettings):
     http_bearer_tokens: SecretStr | None = None
     allowed_origins: str = ""
 
+    # OAuth 2.1 Resource Server
+    oauth_jwks_url: str | None = None
+    oauth_issuer: str | None = None
+    oauth_audience: str | None = None
+    oauth_jwks_cache_ttl: int = Field(300, ge=60, le=3600)
+
     # Audit
     audit_log_path: str | None = None
 
@@ -138,10 +144,21 @@ class Settings(BaseSettings):
 
         # Validate HTTP transport config
         if self.transport == "http":
-            tokens = self.bearer_tokens
-            if not tokens or any(len(t) < 32 for t in tokens):
+            has_static_tokens = bool(self.bearer_tokens)
+            has_oauth = bool(self.oauth_jwks_url)
+            if not has_static_tokens and not has_oauth:
                 raise ValueError(
-                    "HTTP transport requires GHTRIAGE_HTTP_BEARER_TOKENS (each >= 32 chars)"
+                    "HTTP transport requires either GHTRIAGE_HTTP_BEARER_TOKENS "
+                    "or GHTRIAGE_OAUTH_JWKS_URL"
+                )
+            if has_static_tokens and any(len(t) < 32 for t in self.bearer_tokens):
+                raise ValueError(
+                    "GHTRIAGE_HTTP_BEARER_TOKENS must be >= 32 chars each"
+                )
+            if has_oauth and not self.oauth_issuer:
+                raise ValueError(
+                    "GHTRIAGE_OAUTH_ISSUER is required when using OAuth 2.1 "
+                    "(GHTRIAGE_OAUTH_JWKS_URL)"
                 )
 
         return self
