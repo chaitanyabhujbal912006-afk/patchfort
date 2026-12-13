@@ -12,6 +12,7 @@ from typing import Annotated, Any
 
 from mcp.server.elicitation import ElicitationResult
 from mcp.server.mcpserver import MCPServer, Resolve
+from mcp.server.extension import Extension
 
 from . import __version__
 from .allowlist import RepoPolicy
@@ -28,6 +29,7 @@ from .github_app import GitHubAppClient
 from .guard import Guard
 from .handles import HandleCodec, InMemoryConsumedStore, RedisConsumedStore, SqliteConsumedStore
 from .ratelimit import RateLimiter
+from .tasks import TasksExtension
 
 # Server instructions for the model
 SERVER_INSTRUCTIONS = (
@@ -147,8 +149,9 @@ def build_server(settings: Settings) -> tuple[MCPServer, Deps, GitHubAppClient |
 
     deps = Deps(settings, guard, github, policy, codec, consumed_store)
 
-    # Create MCP server
-    mcp = MCPServer("patchfort", instructions=SERVER_INSTRUCTIONS)
+    # Create MCP server with Tasks extension
+    tasks_ext = TasksExtension()
+    mcp = MCPServer("patchfort", instructions=SERVER_INSTRUCTIONS, extensions=[tasks_ext])
 
     # Register read-tier tools (always enabled)
     _register_read_tools(mcp, deps)

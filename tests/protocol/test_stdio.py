@@ -20,6 +20,7 @@ READ_TOOLS = {
     "get_pull_request",
     "list_pr_files",
     "get_pr_diff",
+    "_create_task_tool",
 }
 
 
