@@ -7,6 +7,7 @@ Compliant with RFC 9728 (OAuth 2.1 Authorization Server) and RFC 7519 (JWT).
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import time
 from collections.abc import Callable
@@ -14,11 +15,16 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
-from jose import JWTError, jwt  # type: ignore[import-untyped]
-from jose.utils import base64url_decode  # type: ignore[import-untyped]
+import jwt
 
 from .config import Settings
 from .errors import Unauthorized
+
+
+def _b64u_decode(data: str) -> bytes:
+    """Decode unpadded base64url string."""
+    raw = data.encode("ascii")
+    return base64.urlsafe_b64decode(raw + b"=" * (-len(raw) % 4))
 
 
 @dataclass(frozen=True)
@@ -156,9 +162,8 @@ class OAuthValidator:
         # Check audience
         aud = claims.get("aud")
         if self._settings.oauth_audience:
-            if isinstance(aud, str):
-                aud = [aud]
-            if aud and self._settings.oauth_audience not in aud:
+            aud_list = [aud] if isinstance(aud, str) else (aud if isinstance(aud, list) else [])
+            if self._settings.oauth_audience not in aud_list:
                 raise Unauthorized(f"Invalid audience: expected {self._settings.oauth_audience}")
 
         # Check token type (must be access token for resource server)
@@ -210,8 +215,8 @@ class OAuthValidator:
                 from cryptography.hazmat.primitives import serialization
                 from cryptography.hazmat.primitives.asymmetric import rsa
 
-                n = int.from_bytes(base64url_decode(jwk.n.encode()), "big")
-                e = int.from_bytes(base64url_decode(jwk.e.encode()), "big")
+                n = int.from_bytes(_b64u_decode(jwk.n), "big")
+                e = int.from_bytes(_b64u_decode(jwk.e), "big")
                 rsa_key = rsa.RSAPublicNumbers(e, n).public_key()
                 key_pem = rsa_key.public_bytes(
                     encoding=serialization.Encoding.PEM,
@@ -224,43 +229,45 @@ class OAuthValidator:
                 from cryptography.hazmat.primitives import serialization
                 from cryptography.hazmat.primitives.asymmetric import ec
 
-                curve_map = {
-                    "P-256": ec.SECP256R1(),
-                    "P-384": ec.SECP384R1(),
-                    "P-521": ec.SECP521R1(),
+                curve_map: dict[str, tuple[ec.EllipticCurve, str]] = {
+                    "P-256": (ec.SECP256R1(), "ES256"),
+                    "P-384": (ec.SECP384R1(), "ES384"),
+                    "P-521": (ec.SECP521R1(), "ES512"),
                 }
-                curve = curve_map.get(jwk.crv)
-                if not curve:
+                curve_entry = curve_map.get(jwk.crv)
+                if not curve_entry:
                     raise Unauthorized(f"Unsupported curve: {jwk.crv}")
-                x = int.from_bytes(base64url_decode(jwk.x.encode()), "big")
-                y = int.from_bytes(base64url_decode(jwk.y.encode()), "big")
+                curve, algorithm = curve_entry
+                x = int.from_bytes(_b64u_decode(jwk.x), "big")
+                y = int.from_bytes(_b64u_decode(jwk.y), "big")
                 ec_key = ec.EllipticCurvePublicNumbers(x, y, curve).public_key()
                 key_pem = ec_key.public_bytes(
                     encoding=serialization.Encoding.PEM,
                     format=serialization.PublicFormat.SubjectPublicKeyInfo,
                 )
-                algorithm = "ES256"
             else:
                 raise Unauthorized(f"Unsupported key type: {jwk.kty}")
 
-            # Verify and decode token
+            # Verify signature with PyJWT; validate exp/nbf/iss/aud in _validate_claims using clock
             claims = jwt.decode(
                 token,
                 key_pem,
                 algorithms=[algorithm],
                 options={
                     "verify_signature": True,
-                    "verify_exp": True,
-                    "verify_nbf": True,
+                    "verify_exp": False,
+                    "verify_nbf": False,
                     "verify_iat": False,
-                    "verify_aud": False,  # We validate manually
-                    "verify_iss": False,  # We validate manually
+                    "verify_aud": False,
+                    "verify_iss": False,
                 },
             )
 
             return self._validate_claims(claims, token)
 
-        except JWTError as exc:
+        except Unauthorized:
+            raise
+        except jwt.PyJWTError as exc:
             raise Unauthorized(f"Invalid token: {exc}") from exc
         except Exception as exc:
             raise Unauthorized(f"Token validation failed: {exc}") from exc
