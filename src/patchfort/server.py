@@ -355,13 +355,14 @@ def _register_triage_tools(mcp: MCPServer, deps: Deps) -> None:
             )
             return await confirm_action(msg)
 
-        @mcp.tool(name="apply_labels")
-        async def apply_labels_elicit(
-            handle: str,
-            confirm: Annotated[ElicitationResult[Confirm], Resolve(apply_labels_confirm_resolver)],
-        ) -> dict[str, Any]:
+        async def apply_labels_elicit(handle: str, confirm: Any) -> dict[str, Any]:
             """Apply label changes using a handle from propose_labels (mutation)."""
             return await _run_apply_labels(handle, confirm=confirm)
+
+        apply_labels_elicit.__annotations__["confirm"] = Annotated[
+            ElicitationResult[Confirm], Resolve(apply_labels_confirm_resolver)
+        ]
+        mcp.tool(name="apply_labels")(apply_labels_elicit)
     else:
 
         @mcp.tool()
@@ -420,13 +421,14 @@ def _register_write_tools(mcp: MCPServer, deps: Deps) -> None:
             msg = format_comment_confirmation(payload.repo, payload.number, payload.data["body"])
             return await confirm_action(msg)
 
-        @mcp.tool(name="post_comment")
-        async def post_comment_elicit(
-            handle: str,
-            confirm: Annotated[ElicitationResult[Confirm], Resolve(post_comment_confirm_resolver)],
-        ) -> dict[str, Any]:
+        async def post_comment_elicit(handle: str, confirm: Any) -> dict[str, Any]:
             """Post a comment using a handle from propose_comment (mutation)."""
             return await _run_post_comment(handle, confirm=confirm)
+
+        post_comment_elicit.__annotations__["confirm"] = Annotated[
+            ElicitationResult[Confirm], Resolve(post_comment_confirm_resolver)
+        ]
+        mcp.tool(name="post_comment")(post_comment_elicit)
     else:
 
         @mcp.tool()

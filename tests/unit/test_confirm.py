@@ -225,5 +225,9 @@ class TestHandleDecodeAndElicitationTools:
             tools = {t.name for t in await mcp.list_tools()}
             assert "apply_labels" in tools
             assert "post_comment" in tools
+            apply_tool = mcp._tool_manager.get_tool("apply_labels")
+            post_tool = mcp._tool_manager.get_tool("post_comment")
+            assert apply_tool is not None and "confirm" in apply_tool.resolved_params
+            assert post_tool is not None and "confirm" in post_tool.resolved_params
         finally:
             await deps.github.close()
