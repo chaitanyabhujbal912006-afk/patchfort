@@ -82,6 +82,7 @@ class Settings(BaseSettings):
 
     # Overrides
     allow_broad_token: bool = False
+    require_elicitation: bool = False
 
     # ---- Parsed views ----
 

@@ -9,8 +9,11 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
+from mcp.server.elicitation import ElicitationResult
+
 from ..comment_policy import validate_and_process_comment
 from ..config import Tier
+from ..confirm import Confirm, ensure_confirmed
 from ..errors import HandleReplayed
 from ..models import (
     CommentPreview,
@@ -94,6 +97,7 @@ async def post_comment(
     consumed: ConsumedStore,
     policy: Any,  # RepoPolicy
     principal: str = "local",
+    confirm: ElicitationResult[Confirm] | None = None,
 ) -> PostCommentOutput:
     """Post a comment using a handle (mutation).
 
@@ -103,6 +107,9 @@ async def post_comment(
     async def work(_repo: str | None) -> PostCommentOutput:
         # Verify handle
         payload = codec.verify(inp.handle, expected_kind="comment.v1", principal=principal)
+
+        # Check confirmation result when elicitation is active
+        ensure_confirmed(confirm, "post comment")
 
         # Re-check repo allowlist from handle
         repo = policy.check(payload.repo)

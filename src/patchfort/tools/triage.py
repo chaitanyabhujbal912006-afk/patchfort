@@ -9,7 +9,10 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
+from mcp.server.elicitation import ElicitationResult
+
 from ..config import Tier
+from ..confirm import Confirm, ensure_confirmed
 from ..errors import HandleReplayed, ValidationFailed
 from ..models import (
     ApplyLabelsInput,
@@ -112,6 +115,7 @@ async def apply_labels(
     consumed: ConsumedStore,
     policy: Any,  # RepoPolicy
     principal: str = "local",
+    confirm: ElicitationResult[Confirm] | None = None,
 ) -> ApplyLabelsOutput:
     """Apply label changes using a handle (mutation).
 
@@ -121,6 +125,9 @@ async def apply_labels(
     async def work(_repo: str | None) -> ApplyLabelsOutput:
         # Verify handle (outside repo param since handle encodes it)
         payload = codec.verify(inp.handle, expected_kind="labels.v1", principal=principal)
+
+        # Check confirmation result when elicitation is active
+        ensure_confirmed(confirm, "apply label changes")
 
         # Re-check repo allowlist from handle
         repo = policy.check(payload.repo)

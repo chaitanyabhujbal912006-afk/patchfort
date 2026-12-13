@@ -8,14 +8,21 @@ from __future__ import annotations
 import hashlib
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
-from typing import Any
+from typing import Annotated, Any
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.elicitation import ElicitationResult
+from mcp.server.mcpserver import MCPServer, Resolve
 
 from . import __version__
 from .allowlist import RepoPolicy
 from .audit import AuditLogger
 from .config import Settings, Tier
+from .confirm import (
+    Confirm,
+    confirm_action,
+    format_comment_confirmation,
+    format_labels_confirmation,
+)
 from .github import GitHubClient
 from .github_app import GitHubAppClient
 from .guard import Guard
@@ -322,9 +329,9 @@ def _register_triage_tools(mcp: MCPServer, deps: Deps) -> None:
         )
         return result.model_dump()
 
-    @mcp.tool()
-    async def apply_labels(handle: str) -> dict[str, Any]:
-        """Apply label changes using a handle from propose_labels (mutation)."""
+    async def _run_apply_labels(
+        handle: str, confirm: ElicitationResult[Confirm] | None = None
+    ) -> dict[str, Any]:
         from .models import ApplyLabelsInput
 
         result = await _apply_labels(
@@ -335,8 +342,32 @@ def _register_triage_tools(mcp: MCPServer, deps: Deps) -> None:
             consumed_store,
             deps.policy,
             principal=current_principal(),
+            confirm=confirm,
         )
         return result.model_dump()
+
+    if deps.settings.require_elicitation:
+
+        async def apply_labels_confirm_resolver(handle: str) -> Any:
+            payload = codec.verify(handle, expected_kind="labels.v1", principal=current_principal())
+            msg = format_labels_confirmation(
+                payload.repo, payload.number, payload.data["add"], payload.data["remove"]
+            )
+            return await confirm_action(msg)
+
+        @mcp.tool(name="apply_labels")
+        async def apply_labels_elicit(
+            handle: str,
+            confirm: Annotated[ElicitationResult[Confirm], Resolve(apply_labels_confirm_resolver)],
+        ) -> dict[str, Any]:
+            """Apply label changes using a handle from propose_labels (mutation)."""
+            return await _run_apply_labels(handle, confirm=confirm)
+    else:
+
+        @mcp.tool()
+        async def apply_labels(handle: str) -> dict[str, Any]:
+            """Apply label changes using a handle from propose_labels (mutation)."""
+            return await _run_apply_labels(handle)
 
 
 def _register_write_tools(mcp: MCPServer, deps: Deps) -> None:
@@ -363,9 +394,9 @@ def _register_write_tools(mcp: MCPServer, deps: Deps) -> None:
         )
         return result.model_dump()
 
-    @mcp.tool()
-    async def post_comment(handle: str) -> dict[str, Any]:
-        """Post a comment using a handle from propose_comment (mutation)."""
+    async def _run_post_comment(
+        handle: str, confirm: ElicitationResult[Confirm] | None = None
+    ) -> dict[str, Any]:
         from .models import PostCommentInput
 
         result = await _post_comment(
@@ -376,5 +407,29 @@ def _register_write_tools(mcp: MCPServer, deps: Deps) -> None:
             consumed_store,
             deps.policy,
             principal=current_principal(),
+            confirm=confirm,
         )
         return result.model_dump()
+
+    if deps.settings.require_elicitation:
+
+        async def post_comment_confirm_resolver(handle: str) -> Any:
+            payload = codec.verify(
+                handle, expected_kind="comment.v1", principal=current_principal()
+            )
+            msg = format_comment_confirmation(payload.repo, payload.number, payload.data["body"])
+            return await confirm_action(msg)
+
+        @mcp.tool(name="post_comment")
+        async def post_comment_elicit(
+            handle: str,
+            confirm: Annotated[ElicitationResult[Confirm], Resolve(post_comment_confirm_resolver)],
+        ) -> dict[str, Any]:
+            """Post a comment using a handle from propose_comment (mutation)."""
+            return await _run_post_comment(handle, confirm=confirm)
+    else:
+
+        @mcp.tool()
+        async def post_comment(handle: str) -> dict[str, Any]:
+            """Post a comment using a handle from propose_comment (mutation)."""
+            return await _run_post_comment(handle)

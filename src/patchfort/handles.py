@@ -161,6 +161,48 @@ class HandleCodec:
 
         return p
 
+    def decode(self, token: str, *, expected_kind: str) -> HandlePayload:
+        """Decode a handle without verifying the principal.
+
+        Used for previewing handle contents in elicitation resolvers.
+
+        Args:
+            token: Handle string
+            expected_kind: Expected handle kind
+
+        Returns:
+            Decoded payload
+
+        Raises:
+            InvalidHandle: If handle is invalid, tampered, or wrong kind
+            HandleExpired: If handle has expired
+        """
+        try:
+            if not isinstance(token, str) or len(token) > _MAX_TOKEN_LEN:
+                raise InvalidHandle("Invalid handle.")
+            parts = token.split(".")
+            if len(parts) != 3 or parts[0] != _PREFIX:
+                raise InvalidHandle("Invalid handle.")
+
+            _, body, sig = parts
+
+            # Verify signature (constant-time)
+            if not hmac.compare_digest(sig.encode("utf-8", "replace"), self._sign(body).encode()):
+                raise InvalidHandle("Invalid handle.")
+
+            p = HandlePayload(**json.loads(_b64d(body)))
+
+        except (ValueError, TypeError, binascii.Error) as exc:
+            raise InvalidHandle("Invalid handle.") from exc
+
+        if p.kind != expected_kind:
+            raise InvalidHandle("This handle is for a different action.")
+
+        if self._clock() >= p.exp:
+            raise HandleExpired("Handle expired; call the propose tool again.")
+
+        return p
+
 
 class ConsumedStore(Protocol):
     """Protocol for single-use handle tracking."""
