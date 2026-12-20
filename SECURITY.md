@@ -102,8 +102,8 @@ AI-authored comments must:
 - Dependency upper bounds in `pyproject.toml`
 - `pip-audit` in CI
 - Dependabot enabled
-- GitHub Actions pinned to commit SHAs (TODO)
-- Non-root minimal container (TODO)
+- GitHub Actions pinned to full commit SHAs
+- Container runs as a non-root user with a pinned Python base image digest
 
 ## Known Limitations
 
@@ -136,9 +136,7 @@ The injection signal scanner is **best-effort detection**, not a security bounda
 
 ## Reporting a Vulnerability
 
-**Please do not open public issues for security vulnerabilities.**
-
-Instead, email: security@patchfort.dev (TODO: Set up email or use GitHub Security Advisories)
+**Please do not open public issues for security vulnerabilities.** Use GitHub's private vulnerability reporting at [the repository security advisories page](https://github.com/chaitanyabhujbal912006-afk/patchfort/security/advisories/new) when it is enabled. The repository owner must enable private vulnerability reporting in repository settings before release; see the human checklist.
 
 Include:
 - Description of the vulnerability
@@ -204,4 +202,4 @@ No third-party security audits have been performed yet. Contributions welcome!
 ---
 
 **Version**: 0.1.0  
-**Last Updated**: 2026-12-01
+**Last Updated**: 2026-12-20

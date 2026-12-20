@@ -167,10 +167,12 @@ openssl rand -hex 32
 
 ## Repository & CI Hardening
 
-- [ ] Pin GitHub Actions in `.github/workflows/ci.yml` and `.github/workflows/release.yml` to full commit SHAs
-- [ ] Pin `python:3.11-slim` base image in `Dockerfile` by digest
+- [x] Pin GitHub Actions in `.github/workflows/ci.yml` and `.github/workflows/release.yml` to full commit SHAs
+- [x] Pin `python:3.11-slim` base image in `Dockerfile` by digest
 - [ ] Configure GitHub repository settings: branch protection on `main`, secret scanning, push protection, and Dependabot alerts
 - [ ] Verify GHCR package visibility and set a real security disclosure email in `SECURITY.md`
+- [ ] Enable GitHub private vulnerability reporting for the repository and verify the link in `SECURITY.md`
+- [ ] Build and smoke-test the container on a machine with Docker installed
 
 ## Post-Release
 

@@ -1,10 +1,10 @@
-.PHONY: help check lint format typecheck test coverage clean install dev audit build docker run-stdio run-http inspector
+.PHONY: help check lint format format-check typecheck test coverage clean install dev audit build docker run-stdio run-http inspector
 
 help:
 	@echo "patchfort - MCP server for GitHub triage"
 	@echo ""
 	@echo "Available targets:"
-	@echo "  make check      - Run all checks (lint, format, typecheck, test, coverage)"
+	@echo "  make check      - Run all checks (lint, format check, typecheck, coverage)"
 	@echo "  make lint       - Run ruff linter"
 	@echo "  make format     - Format code with ruff"
 	@echo "  make typecheck  - Run mypy type checker"
@@ -20,7 +20,7 @@ help:
 	@echo "  make run-http   - Run server over Streamable HTTP"
 	@echo "  make inspector  - Launch MCP Inspector against stdio server"
 
-check: lint typecheck test
+check: lint format-check typecheck coverage
 
 lint:
 	@echo "Running ruff linter..."
@@ -30,6 +30,9 @@ format:
 	@echo "Formatting with ruff..."
 	ruff format src tests
 	ruff check --fix src tests
+
+format-check:
+	ruff format --check src tests
 
 typecheck:
 	@echo "Running mypy type checker..."
@@ -41,7 +44,7 @@ test:
 
 coverage:
 	@echo "Running pytest with coverage..."
-	pytest --cov=patchfort --cov-report=term-missing --cov-report=html tests/
+	pytest --cov --cov-report=term-missing --cov-report=html tests/
 
 audit:
 	@echo "Running pip-audit..."

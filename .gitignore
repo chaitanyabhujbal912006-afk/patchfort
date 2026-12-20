@@ -24,6 +24,9 @@ MANIFEST
 
 # Virtual environments
 .venv/
+.uv-cache/
+.wheelcheck/
+.pip-audit-cache/
 venv/
 ENV/
 env/

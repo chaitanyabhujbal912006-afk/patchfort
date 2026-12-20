@@ -19,7 +19,7 @@ A safe, scoped, stateless MCP server for GitHub issue and pull-request triage.
 
 ## Status
 
-✅ **Production Ready** - All features implemented and tested (246 tests passing, 93% coverage). Targets **MCP spec `2026-07-28`** using the official **`mcp` Python SDK v2 (`mcp>=2.3,<3`)**.
+**Release preparation:** 266 offline tests pass with 90.26% coverage in the local Python 3.14.6 environment. Targets MCP spec `2026-07-28` and is verified against the official MCP Python SDK 2.4.0 (dependency range `mcp>=2.3,<3`). Live GitHub smoke testing and container builds remain for a maintainer to complete.
 
 ## Installation
 

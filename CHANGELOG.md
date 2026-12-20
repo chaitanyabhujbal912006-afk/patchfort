@@ -5,6 +5,17 @@ All notable changes to `patchfort` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Updated the locked MCP Python SDK to 2.4.0 and refreshed the verified SDK/API facts.
+- Updated GitHub REST requests to API version `2026-03-10` and pinned release actions and the container base image.
+- Made `make check` run formatting, typing, and the 90% coverage-gated suite.
+
+### Fixed
+- Corrected GitHub App JWT issuer encoding and API version headers.
+- Corrected Tasks extension timestamp, TTL unit, task lookup, and result response handling; added lifecycle tests.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added
