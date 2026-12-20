@@ -24,8 +24,8 @@ import httpx
 
 from .errors import NotFound, RateLimited, UpstreamError, ValidationFailed
 
-# GitHub API version (verified 2026-12-01)
-_API_VERSION = "2022-11-28"
+# GitHub's current REST API version as of 2026-12-20.
+_API_VERSION = "2026-03-10"
 
 # Username validation pattern
 _USER_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$")
@@ -167,9 +167,7 @@ class GitHubClient:
         # Other errors
         raise UpstreamError(f"GitHub returned {status}.")
 
-    async def _request(
-        self, method: str, path: str, **kwargs: Any
-    ) -> httpx.Response:
+    async def _request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         """Execute HTTP request with auth header."""
         url = f"{self._api_url}{path}"
         auth_header = await self._get_auth_header()

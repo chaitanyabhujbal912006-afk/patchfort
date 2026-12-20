@@ -15,6 +15,8 @@ import jwt
 from .config import Settings
 from .errors import Unauthorized
 
+_API_VERSION = "2026-03-10"
+
 
 @dataclass(frozen=True)
 class InstallationToken:
@@ -57,7 +59,7 @@ class GitHubAppClient:
         payload = {
             "iat": now - 60,  # Allow 60s clock skew
             "exp": now + 600,  # 10 minutes (GitHub max)
-            "iss": self._app_id,
+            "iss": str(self._app_id),
         }
         return jwt.encode(payload, self._private_key, algorithm="RS256")
 
@@ -77,7 +79,7 @@ class GitHubAppClient:
             headers={
                 "Authorization": f"Bearer {jwt_token}",
                 "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28",
+                "X-GitHub-Api-Version": _API_VERSION,
             },
         )
 
@@ -137,7 +139,7 @@ class GitHubAppClient:
             headers={
                 "Authorization": f"Bearer {token}",
                 "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28",
+                "X-GitHub-Api-Version": _API_VERSION,
             },
         )
 

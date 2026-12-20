@@ -1,4 +1,4 @@
-# BUILD_SPEC.md — `gh-triage-mcp`
+# BUILD_SPEC.md — `patchfort`
 
 > **A safe, scoped, stateless MCP server for GitHub issue and pull-request triage.**
 > Targets **MCP spec revision `2026-07-28`** and the **MCP Python SDK v2**.
@@ -63,7 +63,7 @@ OAuth authorization-server features, GitHub Enterprise Server support guarantees
 
 | Topic | Decision |
 |---|---|
-| Name | Distribution `gh-triage-mcp`, import package `gh_triage_mcp`, CLI `gh-triage-mcp` |
+| Name | Distribution `patchfort`, import package `patchfort`, CLI `patchfort` |
 | Language | Python ≥ 3.11 (CI matrix 3.11, 3.12, 3.13) |
 | MCP spec | **2026-07-28** (stateless). Must also keep working for 2025-era clients if the SDK serves them from the same server (it is documented to) |
 | SDK | Official **`mcp` Python SDK v2.x** (`mcp>=2.3,<3` — **VERIFY** latest 2.x at build time; always keep an upper bound) |
@@ -104,7 +104,7 @@ Primary sources to consult (fetch the current versions):
 Create exactly this tree.
 
 ```
-gh-triage-mcp/
+patchfort/
 ├── .github/
 │   ├── workflows/
 │   │   ├── ci.yml
@@ -120,7 +120,7 @@ gh-triage-mcp/
 │   ├── TODO_HUMAN.md
 │   ├── VERIFIED_FACTS.md
 │   └── demo-transcript.md
-├── src/gh_triage_mcp/
+├── src/patchfort/
 │   ├── __init__.py            # __version__
 │   ├── __main__.py            # CLI entry: parse args, load settings, run
 │   ├── config.py              # Settings, Tier
@@ -200,7 +200,7 @@ All configuration is via environment variables with prefix `GHTRIAGE_` (and opti
 | `GHTRIAGE_MAX_DIFF_CHARS` | `40000` | 1 000–400 000 |
 | `GHTRIAGE_MAX_DIFF_DOWNLOAD_BYTES` | `2000000` | Hard cap on bytes streamed from GitHub for a diff |
 | `GHTRIAGE_MAX_COMMENT_CHARS` | `2000` | 100–5 000 (handles embed the comment, so keep small) |
-| `GHTRIAGE_COMMENT_FOOTER` | `_Posted by an AI assistant via gh-triage-mcp._` | Appended to every AI comment (transparency) |
+| `GHTRIAGE_COMMENT_FOOTER` | `_Posted by an AI assistant via patchfort._` | Appended to every AI comment (transparency) |
 | `GHTRIAGE_COMMENT_LINK_HOSTS` | `github.com` | Comma list; comment links must be https and match host or subdomain |
 | `GHTRIAGE_RATE_LIMIT_PER_MIN` | `60` | Per principal, all calls |
 | `GHTRIAGE_WRITE_RATE_LIMIT_PER_MIN` | `10` | Per principal, propose/commit write-tier+triage-tier calls |
@@ -253,7 +253,7 @@ class Settings(BaseSettings):
     max_diff_chars: int = Field(40_000, ge=1_000, le=400_000)
     max_diff_download_bytes: int = Field(2_000_000, ge=10_000, le=20_000_000)
     max_comment_chars: int = Field(2_000, ge=100, le=5_000)
-    comment_footer: str = "_Posted by an AI assistant via gh-triage-mcp._"
+    comment_footer: str = "_Posted by an AI assistant via patchfort._"
     comment_link_hosts: str = "github.com"
     rate_limit_per_min: int = Field(60, ge=1, le=10_000)
     write_rate_limit_per_min: int = Field(10, ge=1, le=1_000)
@@ -590,7 +590,7 @@ class HandleCodec:
                  clock: Callable[[], float] = time.time) -> None:
         if len(secret) < 32:
             raise ValueError("handle secret must be >= 32 bytes")
-        self._key = hmac.new(secret, b"gh-triage-mcp/handle/v1", hashlib.sha256).digest()
+        self._key = hmac.new(secret, b"patchfort/handle/v1", hashlib.sha256).digest()
         self._ttl, self._clock = ttl_seconds, clock
 
     def _sign(self, body: str) -> str:
@@ -734,7 +734,7 @@ Handle-based tools call `guard.run(..., repo=None, ...)`, then verify the handle
 
 Async client around `httpx.AsyncClient` (inject for tests). Required behaviors:
 
-- Headers: `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version` (**VERIFY** current supported version), `User-Agent: gh-triage-mcp/<version>`.
+- Headers: `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version` (**VERIFY** current supported version), `User-Agent: patchfort/<version>`.
 - Timeouts: connect 5 s, read 15 s. Follow no redirects to other hosts.
 - **Retries only for idempotent `GET`**: up to 2 retries on 502/503/504 with 0.5 s·2ⁿ backoff and on transport errors. Never retry `POST`/`DELETE`.
 - Status mapping: 404→`NotFound("Not found, or not visible to the configured token.")`; 401→`UpstreamError("GitHub rejected the configured token.")`; 403/429 with `x-ratelimit-remaining: 0` or `retry-after`→`RateLimited`; other 403→`UpstreamError("GitHub denied the request: the token lacks permission.")`; ≥400→`UpstreamError(f"GitHub returned {status}.")`. Never include response bodies in errors.
@@ -778,7 +778,7 @@ Pydantic v2 models for every tool input and output (`ConfigDict(extra="forbid")`
 from mcp.server.mcpserver import MCPServer      # VERIFY import path (v2 rename of FastMCP)
 
 def build_server(settings: Settings, deps: Deps) -> MCPServer:
-    mcp = MCPServer("gh-triage-mcp", instructions=SERVER_INSTRUCTIONS)
+    mcp = MCPServer("patchfort", instructions=SERVER_INSTRUCTIONS)
     register_read_tools(mcp, deps)                              # always
     if Tier.TRIAGE in settings.tier_set:
         register_triage_tools(mcp, deps)                        # S1: not registered otherwise
@@ -871,7 +871,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "gh-triage-mcp"
+name = "patchfort"
 version = "0.1.0"
 description = "A safe, scoped, stateless MCP server for GitHub issue and PR triage (MCP spec 2026-07-28)."
 readme = "README.md"
@@ -895,7 +895,7 @@ dependencies = [
 ]
 
 [project.scripts]
-gh-triage-mcp = "gh_triage_mcp.__main__:main"
+patchfort = "patchfort.__main__:main"
 
 [dependency-groups]
 dev = [
@@ -904,7 +904,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/gh_triage_mcp"]
+packages = ["src/patchfort"]
 
 [tool.ruff]
 line-length = 100
@@ -924,7 +924,7 @@ plugins = ["pydantic.mypy"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-addopts = "-ra --strict-markers --cov=gh_triage_mcp --cov-branch --cov-report=term-missing"
+addopts = "-ra --strict-markers --cov=patchfort --cov-branch --cov-report=term-missing"
 
 [tool.coverage.report]
 fail_under = 90
@@ -943,13 +943,13 @@ test:      ; uv run pytest
 audit:     ; uv run pip-audit
 check:     lint type test
 build:     ; uv build
-docker:    ; docker build -t gh-triage-mcp:dev .
-run-stdio: ; uv run gh-triage-mcp
-run-http:  ; GHTRIAGE_TRANSPORT=http uv run gh-triage-mcp
+docker:    ; docker build -t patchfort:dev .
+run-stdio: ; uv run patchfort
+run-http:  ; GHTRIAGE_TRANSPORT=http uv run patchfort
 inspector: ; ./scripts/dev_inspector.sh
 ```
 
-`scripts/dev_inspector.sh`: launches the MCP Inspector against the stdio server (**VERIFY** the current Inspector invocation, e.g. `npx @modelcontextprotocol/inspector uv run gh-triage-mcp`) and prints a reminder to set env vars.
+`scripts/dev_inspector.sh`: launches the MCP Inspector against the stdio server (**VERIFY** the current Inspector invocation, e.g. `npx @modelcontextprotocol/inspector uv run patchfort`) and prints a reminder to set env vars.
 
 ### 11.3 `.env.example`
 
@@ -1001,7 +1001,7 @@ USER 10001
 VOLUME ["/data"]
 ENV GHTRIAGE_TRANSPORT=http GHTRIAGE_HTTP_HOST=0.0.0.0 GHTRIAGE_HTTP_PORT=8080
 EXPOSE 8080
-ENTRYPOINT ["gh-triage-mcp"]
+ENTRYPOINT ["patchfort"]
 ```
 The container binds `0.0.0.0`, which is acceptable **only because** HTTP requires bearer tokens (enforced by config validation). Document: put TLS in front.
 
@@ -1031,9 +1031,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<FULL_SHA>
-      - run: docker build -t gh-triage-mcp:ci .
+      - run: docker build -t patchfort:ci .
 ```
-Resolve real SHAs if you have network access; otherwise leave version tags with a `# TODO(human): pin to SHA` comment and add the item to `docs/TODO_HUMAN.md`.
+All GitHub Actions references in the checked-in workflows are pinned to full commit SHAs; the Python container base image is pinned by manifest digest.
 
 ### 11.8 `.github/workflows/release.yml`
 Trigger on tags `v*` (annotated, on `main`). Jobs: build sdist+wheel; publish to PyPI via **trusted publishing** (OIDC, `id-token: write` **only** on the publish job); build and push the container to GHCR; attach build provenance if available. Default `permissions: contents: read`.
@@ -1082,12 +1082,12 @@ For every phase: implement → `make check` green → commit with the given mess
    - MCP Inspector invocation; `claude mcp add` syntax.
 4. If any assumption in this spec is wrong, append to `docs/DECISIONS.md` and adapt.
 
-**Accept:** `uv run python -c "import gh_triage_mcp"` works; `docs/VERIFIED_FACTS.md` has every bullet answered; `make check` passes on the empty skeleton.
+**Accept:** `uv run python -c "import patchfort"` works; `docs/VERIFIED_FACTS.md` has every bullet answered; `make check` passes on the empty skeleton.
 **Commit:** `chore: bootstrap repo and record verified spec/SDK facts`
 
 ### Phase 1 — Security core (no MCP imports)
 **Do:** implement and fully test §8.1–§8.9 and §8.11 models (inputs/outputs only): `config`, `errors`, `allowlist`, `sanitize`, `comment_policy`, `handles`, `ratelimit`, `redact`, `audit`, `guard`. Create `tests/fixtures/injection_corpus.json` (Appendix A).
-**Accept:** `grep -R "import mcp\|from mcp" src/gh_triage_mcp/{config,errors,allowlist,sanitize,comment_policy,handles,ratelimit,redact,audit,guard}.py` returns nothing; 100 % branch coverage on the security modules; fuzz tests pass; 1 MB sanitize performance test < 1 s.
+**Accept:** `grep -R "import mcp\|from mcp" src/patchfort/{config,errors,allowlist,sanitize,comment_policy,handles,ratelimit,redact,audit,guard}.py` returns nothing; 100 % branch coverage on the security modules; fuzz tests pass; 1 MB sanitize performance test < 1 s.
 **Commit:** `feat(core): add security primitives — allowlist, sanitizer, handles, guard`
 
 ### Phase 2 — GitHub client and read tools over stdio
@@ -1111,7 +1111,7 @@ For every phase: implement → `make check` green → commit with the given mess
 **Commit:** `test: end-to-end security suite and control traceability`
 
 ### Phase 6 — Packaging, CI, container, docs
-**Do:** Dockerfile, CI/release workflows, Dependabot, pre-commit, all docs in §12, `CHANGELOG`, `TODO_HUMAN`. Build the wheel and install it into a clean venv; run `gh-triage-mcp --version` and `--check-config`. Build the Docker image if Docker is available.
+**Do:** Dockerfile, CI/release workflows, Dependabot, pre-commit, all docs in §12, `CHANGELOG`, `TODO_HUMAN`. Build the wheel and install it into a clean venv; run `patchfort --version` and `--check-config`. Build the Docker image if Docker is available.
 **Accept:** `uv build` succeeds; wheel installs and runs; `docker build` succeeds (or documented as untested); README quickstart commands are exactly the ones you ran.
 **Commit:** `chore: packaging, CI, container, and documentation`
 

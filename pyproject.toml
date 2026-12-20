@@ -50,9 +50,9 @@ dev = [
 patchfort = "patchfort.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/yourusername/patchfort"
-Repository = "https://github.com/yourusername/patchfort"
-Issues = "https://github.com/yourusername/patchfort/issues"
+Homepage = "https://github.com/chaitanyabhujbal912006-afk/patchfort"
+Repository = "https://github.com/chaitanyabhujbal912006-afk/patchfort"
+Issues = "https://github.com/chaitanyabhujbal912006-afk/patchfort/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/patchfort"]
@@ -68,12 +68,12 @@ include = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 addopts = [
     "--strict-markers",
     "--strict-config",
-    "--cov=patchfort",
-    "--cov-report=term-missing",
-    "--cov-report=html",
+    "-p",
+    "no:cacheprovider",
 ]
 
 [tool.coverage.run]
@@ -82,6 +82,7 @@ branch = true
 omit = ["*/tests/*"]
 
 [tool.coverage.report]
+fail_under = 90
 exclude_lines = [
     "pragma: no cover",
     "def __repr__",

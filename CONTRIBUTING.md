@@ -33,7 +33,7 @@ Consider adding to `docs/ROADMAP.md` if speculative.
 
 ```bash
 # Clone repository
-git clone https://github.com/yourusername/patchfort.git
+git clone https://github.com/chaitanyabhujbal912006-afk/patchfort.git
 cd patchfort
 
 # Create virtual environment
