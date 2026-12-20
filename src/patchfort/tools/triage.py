@@ -172,4 +172,3 @@ async def apply_labels(
         number=None,  # Encoded in handle
         fn=work,
     )
-

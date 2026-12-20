@@ -1,6 +1,5 @@
 """Tests for secret redaction."""
 
-
 from patchfort.redact import REDACTED, redact
 
 

@@ -67,7 +67,9 @@ class TestProposeLabels:
         guard, codec, store = make_deps()
         out = await triage.propose_labels(
             ProposeLabelsInput(repo="test/repo1", number=1, add=["bug"], remove=["needs-triage"]),
-            guard, gh, codec,
+            guard,
+            gh,
+            codec,
         )
         assert out.handle.startswith("ghm1.")
         assert out.preview.will_add == ["bug"]
@@ -82,7 +84,9 @@ class TestProposeLabels:
         with pytest.raises(ValidationFailed):
             await triage.propose_labels(
                 ProposeLabelsInput(repo="test/repo1", number=1, add=["nonexistent"]),
-                guard, gh, codec,
+                guard,
+                gh,
+                codec,
             )
 
     async def test_repo_not_allowed(self, gh):
@@ -92,7 +96,9 @@ class TestProposeLabels:
         with pytest.raises(RepoNotAllowed):
             await triage.propose_labels(
                 ProposeLabelsInput(repo="evil/x", number=1, add=["bug"]),
-                guard, gh, codec,
+                guard,
+                gh,
+                codec,
             )
 
 
@@ -101,7 +107,9 @@ class TestApplyLabels:
         guard, codec, store = make_deps()
         prop = await triage.propose_labels(
             ProposeLabelsInput(repo="test/repo1", number=1, add=["bug"], remove=["needs-triage"]),
-            guard, gh, codec,
+            guard,
+            gh,
+            codec,
         )
         out = await triage.apply_labels(
             ApplyLabelsInput(handle=prop.handle), guard, gh, codec, store, POLICY
@@ -116,7 +124,9 @@ class TestApplyLabels:
         guard, codec, store = make_deps()
         prop = await triage.propose_labels(
             ProposeLabelsInput(repo="test/repo1", number=1, add=["bug"]),
-            guard, gh, codec,
+            guard,
+            gh,
+            codec,
         )
         await triage.apply_labels(
             ApplyLabelsInput(handle=prop.handle), guard, gh, codec, store, POLICY
@@ -133,7 +143,9 @@ class TestApplyLabels:
         c2 = HandleCodec(SETTINGS.handle_secret.get_secret_value().encode(), 1, clock=lambda: 0.0)
         prop = await triage.propose_labels(
             ProposeLabelsInput(repo="test/repo1", number=1, add=["bug"]),
-            guard, gh, c2,
+            guard,
+            gh,
+            c2,
         )
         with pytest.raises(HandleExpired):
             await triage.apply_labels(

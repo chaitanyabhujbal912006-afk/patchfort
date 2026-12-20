@@ -34,9 +34,7 @@ if TYPE_CHECKING:
     from ..guard import Guard
 
 
-async def get_policy(
-    settings: Settings, guard: Guard, principal: str = "local"
-) -> PolicyInfo:
+async def get_policy(settings: Settings, guard: Guard, principal: str = "local") -> PolicyInfo:
     """Get server policy and capabilities.
 
     This tool helps the model understand what the server can do.
@@ -77,6 +75,7 @@ async def list_labels(
         raw_labels = await github.list_labels(repo, page=inp.page)
 
         from ..models import Label
+
         labels = [
             Label(
                 name=inline(label.get("name", ""), max_chars=100),
@@ -199,6 +198,7 @@ async def get_issue(
                     ref=f"#{inp.number}/comment/{comment.get('id')}",
                 )
                 from ..models import Comment
+
                 comments_list.append(
                     Comment(
                         author=comment.get("user", {}).get("login", "unknown"),
@@ -296,6 +296,7 @@ async def list_pr_files(
         raw_files = await github.list_pr_files(repo, inp.number, inp.page, inp.per_page)
 
         from ..models import PrFile
+
         files = [
             PrFile(
                 filename=file["filename"],

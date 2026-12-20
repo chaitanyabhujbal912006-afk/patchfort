@@ -1,6 +1,5 @@
 """Tests for content sanitization."""
 
-
 from patchfort.sanitize import clean, inline, wrap
 
 

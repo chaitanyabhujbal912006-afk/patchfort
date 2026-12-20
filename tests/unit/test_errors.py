@@ -1,6 +1,5 @@
 """Tests for error hierarchy."""
 
-
 from patchfort.errors import (
     GhTriageError,
     HandleExpired,

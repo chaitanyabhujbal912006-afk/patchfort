@@ -1,6 +1,5 @@
 """Tests for rate limiting."""
 
-
 import pytest
 
 from patchfort.errors import RateLimited

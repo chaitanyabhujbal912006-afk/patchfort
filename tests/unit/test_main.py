@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+from patchfort.__main__ import async_main
 from patchfort.server import principal_for_token
 
 
@@ -21,6 +23,28 @@ def test_version_flag() -> None:
     assert proc.returncode == 0
     assert "patchfort" in proc.stdout
     assert "2026-07-28" in proc.stdout
+
+
+def test_async_main_version_flag(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(sys, "argv", ["patchfort", "--version"])
+    asyncio.run(async_main())
+    assert "patchfort" in capsys.readouterr().out
+
+
+def test_async_main_config_error_is_safe(monkeypatch, capsys) -> None:
+    class BrokenSettings:
+        def __init__(self) -> None:
+            raise ValueError("invalid config without secrets")
+
+    monkeypatch.setattr(sys, "argv", ["patchfort"])
+    monkeypatch.setattr("patchfort.__main__.Settings", BrokenSettings)
+    try:
+        asyncio.run(async_main())
+    except SystemExit as exc:
+        assert exc.code == 1
+    else:
+        raise AssertionError("configuration failure should exit")
+    assert "Configuration error" in capsys.readouterr().err
 
 
 def test_check_config_failure_exits_nonzero() -> None:

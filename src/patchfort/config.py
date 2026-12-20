@@ -150,11 +150,13 @@ class Settings(BaseSettings):
 
         # Validate GitHub authentication
         has_token = bool(self.github_token.get_secret_value() if self.github_token else "")
-        has_app = all([
-            self.github_app_id is not None,
-            self.github_app_private_key is not None,
-            self.github_app_installation_id is not None,
-        ])
+        has_app = all(
+            [
+                self.github_app_id is not None,
+                self.github_app_private_key is not None,
+                self.github_app_installation_id is not None,
+            ]
+        )
         if not has_token and not has_app:
             raise ValueError(
                 "Either GHTRIAGE_GITHUB_TOKEN or GHTRIAGE_GITHUB_APP_ID + "
@@ -175,9 +177,7 @@ class Settings(BaseSettings):
                     "or GHTRIAGE_OAUTH_JWKS_URL"
                 )
             if has_static_tokens and any(len(t) < 32 for t in self.bearer_tokens):
-                raise ValueError(
-                    "GHTRIAGE_HTTP_BEARER_TOKENS must be >= 32 chars each"
-                )
+                raise ValueError("GHTRIAGE_HTTP_BEARER_TOKENS must be >= 32 chars each")
             if has_oauth and not self.oauth_issuer:
                 raise ValueError(
                     "GHTRIAGE_OAUTH_ISSUER is required when using OAuth 2.1 "

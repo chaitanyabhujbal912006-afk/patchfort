@@ -12,7 +12,6 @@ from typing import Annotated, Any
 
 from mcp.server.elicitation import ElicitationResult
 from mcp.server.mcpserver import MCPServer, Resolve
-from mcp.server.extension import Extension
 
 from . import __version__
 from .allowlist import RepoPolicy

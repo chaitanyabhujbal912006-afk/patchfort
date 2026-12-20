@@ -120,8 +120,10 @@ def wrap(s: Sanitized, *, source: str, repo: str, ref: str) -> str:
     Returns:
         Wrapped text with XML-style delimiters and metadata
     """
+
     def a(v: str) -> str:
         return html.escape(v, quote=True)
+
     sig = f' injection_signals="{",".join(s.signals)}"' if s.signals else ""
     return (
         f'<untrusted_content source="{a(source)}" repo="{a(repo)}" ref="{a(ref)}"{sig}>\n'

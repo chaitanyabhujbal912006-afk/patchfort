@@ -56,7 +56,10 @@ class TestProposeComment:
         guard, codec, store = make_deps()
         out = await write.propose_comment(
             ProposeCommentInput(repo="test/repo1", number=1, body="Looks good."),
-            guard, gh, codec, SETTINGS,
+            guard,
+            gh,
+            codec,
+            SETTINGS,
         )
         assert out.handle.startswith("ghm1.")
         assert "Looks good." in out.preview.rendered_body
@@ -69,7 +72,10 @@ class TestProposeComment:
         with pytest.raises(ValidationFailed):
             await write.propose_comment(
                 ProposeCommentInput(repo="test/repo1", number=1, body=""),
-                guard, gh, codec, SETTINGS,
+                guard,
+                gh,
+                codec,
+                SETTINGS,
             )
 
     async def test_repo_not_allowed(self, gh):
@@ -79,7 +85,10 @@ class TestProposeComment:
         with pytest.raises(RepoNotAllowed):
             await write.propose_comment(
                 ProposeCommentInput(repo="evil/x", number=1, body="hi"),
-                guard, gh, codec, SETTINGS,
+                guard,
+                gh,
+                codec,
+                SETTINGS,
             )
 
 
@@ -88,10 +97,18 @@ class TestPostComment:
         guard, codec, store = make_deps()
         prop = await write.propose_comment(
             ProposeCommentInput(repo="test/repo1", number=1, body="Looks good."),
-            guard, gh, codec, SETTINGS,
+            guard,
+            gh,
+            codec,
+            SETTINGS,
         )
         out = await write.post_comment(
-            PostCommentInput(handle=prop.handle), guard, gh, codec, store, POLICY,
+            PostCommentInput(handle=prop.handle),
+            guard,
+            gh,
+            codec,
+            store,
+            POLICY,
         )
         assert out.comment_id == 42
         assert gh.created is not None
@@ -102,7 +119,10 @@ class TestPostComment:
         guard, codec, store = make_deps()
         prop = await write.propose_comment(
             ProposeCommentInput(repo="test/repo1", number=1, body="Looks good."),
-            guard, gh, codec, SETTINGS,
+            guard,
+            gh,
+            codec,
+            SETTINGS,
         )
         await write.post_comment(
             PostCommentInput(handle=prop.handle), guard, gh, codec, store, POLICY

@@ -50,9 +50,7 @@ def make_deps(
     limiter = RateLimiter(settings.rate_limit_per_min, settings.write_rate_limit_per_min)
     guard = Guard(settings, POLICY, limiter, audit)
     secret = (
-        settings.handle_secret.get_secret_value().encode()
-        if settings.handle_secret
-        else b"0" * 32
+        settings.handle_secret.get_secret_value().encode() if settings.handle_secret else b"0" * 32
     )
     codec = HandleCodec(secret, settings.handle_ttl_seconds)
     store = InMemoryConsumedStore()

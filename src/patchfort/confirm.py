@@ -29,9 +29,7 @@ async def confirm_action(message: str) -> Elicit[Confirm]:
     return Elicit(message=message, schema=Confirm)
 
 
-def format_labels_confirmation(
-    repo: str, number: int, add: list[str], remove: list[str]
-) -> str:
+def format_labels_confirmation(repo: str, number: int, add: list[str], remove: list[str]) -> str:
     """Format human-readable confirmation prompt for label mutations."""
     changes = []
     if add:

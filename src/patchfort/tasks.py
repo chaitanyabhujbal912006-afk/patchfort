@@ -6,33 +6,25 @@ Provides long-running task management via MCP Tasks extension (SEP-2133).
 from __future__ import annotations
 
 import asyncio
-import time
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from mcp.server.extension import Extension, MethodBinding, ToolBinding
 from mcp.server.mcpserver import MCPServer
 from mcp_types import (
     CancelTaskRequest,
-    CancelTaskRequestParams,
     CreateTaskResult,
     GetTaskPayloadRequest,
-    GetTaskPayloadRequestParams,
-    GetTaskPayloadResult,
     GetTaskRequest,
-    GetTaskRequestParams,
     GetTaskResult,
     ListTasksRequest,
     ListTasksResult,
-    RequestParams,
-    ServerTasksRequestsCapability,
     Task,
-    TaskMetadata,
     TaskStatus,
 )
-from pydantic import BaseModel, Field
 
 
 @dataclass
@@ -42,6 +34,7 @@ class TaskEntry:
     task: Task
     payload: Any = None
     cancelled: bool = False
+    expires_at: datetime | None = None
 
 
 class TasksExtension(Extension):
@@ -49,13 +42,13 @@ class TasksExtension(Extension):
 
     identifier = "io.modelcontextprotocol/tasks"
 
-    def __init__(self, ttl_seconds: int = 3600) -> None:
-        self._ttl = ttl_seconds
+    def __init__(self, ttl_ms: int = 3_600_000) -> None:
+        self._ttl = ttl_ms
         self._tasks: dict[str, TaskEntry] = {}
         self._lock = asyncio.Lock()
 
     def settings(self) -> dict[str, Any]:
-        return {"ttl_seconds": self._ttl}
+        return {"ttl_ms": self._ttl}
 
     def methods(self) -> Sequence[MethodBinding]:
         return [
@@ -89,60 +82,56 @@ class TasksExtension(Extension):
             ),
         ]
 
-    async def _handle_list_tasks(
-        self, ctx: Any, params: ListTasksRequest
-    ) -> ListTasksResult:
+    async def _handle_list_tasks(self, _ctx: Any, _params: ListTasksRequest) -> ListTasksResult:
         async with self._lock:
-            now = time.time()
+            now = datetime.now(UTC)
             tasks = []
             for entry in self._tasks.values():
-                if entry.task.last_updated_at + (entry.task.ttl or self._ttl) > now:
+                if entry.expires_at is not None and entry.expires_at > now:
                     tasks.append(entry.task)
             return ListTasksResult(tasks=tasks)
 
-    async def _handle_get_task(
-        self, ctx: Any, params: GetTaskRequest
-    ) -> GetTaskResult:
+    async def _handle_get_task(self, _ctx: Any, params: GetTaskRequest) -> GetTaskResult:
         async with self._lock:
             entry = self._tasks.get(params.params.task_id)
             if entry is None:
                 raise Exception("Task not found")
-            return GetTaskResult(task=entry.task)
+            return GetTaskResult(**entry.task.model_dump())
 
-    async def _handle_get_payload(
-        self, ctx: Any, params: GetTaskPayloadRequest
-    ) -> GetTaskPayloadResult:
+    async def _handle_get_payload(self, _ctx: Any, params: GetTaskPayloadRequest) -> Any:
         async with self._lock:
             entry = self._tasks.get(params.params.task_id)
             if entry is None:
                 raise Exception("Task not found")
-            return GetTaskPayloadResult(payload=entry.payload)
+            # tasks/result carries the original request result directly on the wire.
+            return entry.payload
 
-    async def _handle_cancel_task(
-        self, ctx: Any, params: CancelTaskRequest
-    ) -> None:
+    async def _handle_cancel_task(self, _ctx: Any, params: CancelTaskRequest) -> None:
         async with self._lock:
             entry = self._tasks.get(params.params.task_id)
             if entry is None:
                 raise Exception("Task not found")
             entry.cancelled = True
             entry.task.status = "cancelled"
-            entry.task.last_updated_at = time.time()
+            entry.task.last_updated_at = datetime.now(UTC).isoformat()
 
-    async def _create_task_tool(self, name: str, description: str = "") -> CreateTaskResult:
+    async def _create_task_tool(self) -> CreateTaskResult:
         """Create a new task."""
         task_id = uuid.uuid4().hex
-        now = time.time()
+        now = datetime.now(UTC)
         task = Task(
             task_id=task_id,
             status="working",
             status_message="Task created",
-            created_at=now,
-            last_updated_at=now,
+            created_at=now.isoformat(),
+            last_updated_at=now.isoformat(),
             ttl=self._ttl,
         )
         async with self._lock:
-            self._tasks[task_id] = TaskEntry(task=task)
+            self._tasks[task_id] = TaskEntry(
+                task=task,
+                expires_at=now + timedelta(milliseconds=self._ttl),
+            )
         return CreateTaskResult(task=task)
 
     async def update_task(
@@ -162,7 +151,7 @@ class TasksExtension(Extension):
             entry.task.status = status
             if status_message is not None:
                 entry.task.status_message = status_message
-            entry.task.last_updated_at = time.time()
+            entry.task.last_updated_at = datetime.now(UTC).isoformat()
             if payload is not None:
                 entry.payload = payload
             return True
@@ -170,13 +159,13 @@ class TasksExtension(Extension):
 
 async def create_task(
     server: MCPServer,
-    name: str,
-    description: str = "",
+    _name: str,
+    _description: str = "",
 ) -> CreateTaskResult:
     """Helper to create a task via the extension."""
     for ext in server._extensions:
         if isinstance(ext, TasksExtension):
-            return await ext._create_task_tool(name, description)
+            return await ext._create_task_tool()
     raise RuntimeError("Tasks extension not registered")
 
 

@@ -58,7 +58,10 @@ class _FakeGitHub:
         return self.repo_labels
 
     async def add_labels(
-        self, repo: str, number: int, labels: list[str]  # noqa: ARG002
+        self,
+        _repo: str,
+        _number: int,
+        labels: list[str],  # noqa: ARG002
     ) -> list[dict[str, str]]:
         self.added = labels
         return [{"name": label} for label in labels]
@@ -67,7 +70,10 @@ class _FakeGitHub:
         pass
 
     async def create_comment(
-        self, repo: str, number: int, body: str  # noqa: ARG002
+        self,
+        _repo: str,
+        _number: int,
+        body: str,  # noqa: ARG002
     ) -> dict[str, object]:
         self.posted = body
         return {"id": 7, "html_url": "https://github.com/test/repo1/issues/1#comment-7"}

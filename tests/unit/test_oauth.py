@@ -84,9 +84,7 @@ class TestJWKSClient:
     async def test_fetches_and_caches_keys(self) -> None:
         _, rsa_jwk = _rsa_keypair()
         now = [1000.0]
-        route = respx.get(JWKS_URL).mock(
-            return_value=httpx.Response(200, json={"keys": [rsa_jwk]})
-        )
+        route = respx.get(JWKS_URL).mock(return_value=httpx.Response(200, json={"keys": [rsa_jwk]}))
         client = JWKSClient(JWKS_URL, cache_ttl=300, clock=lambda: now[0])
         try:
             first = await client.get_key("rsa-1")
@@ -107,9 +105,7 @@ class TestOAuthValidator:
     async def test_validates_rs256_and_es256_tokens(self) -> None:
         rsa_pem, rsa_jwk = _rsa_keypair()
         ec_pem, ec_jwk = _ec_keypair()
-        respx.get(JWKS_URL).mock(
-            return_value=httpx.Response(200, json={"keys": [rsa_jwk, ec_jwk]})
-        )
+        respx.get(JWKS_URL).mock(return_value=httpx.Response(200, json={"keys": [rsa_jwk, ec_jwk]}))
 
         validator = OAuthValidator(_oauth_settings(), clock=lambda: 1000.0)
         try:
